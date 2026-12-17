@@ -30,5 +30,5 @@ const warn = (m) => console.log(`  ! ${m}`);
     bad(`Cannot connect to MySQL: ${e.code || e.message}`);
     console.log('    → Is MySQL running? Did you run db/create-local-db.sql (or docker compose up -d)? Do DB_* values match?');
   }
-  console.log(process.exitCode ? '\nFix the ✖ items, then run: npm start' : '\nAll good → npm start, then open http://localhost:${process.env.PORT || 3000}');
+  console.log(process.exitCode ? '\nFix the ✖ items, then run: npm start' : `\nAll good → npm start, then open http://localhost:${process.env.PORT || 3000}`);
 })();
