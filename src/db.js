@@ -19,7 +19,10 @@ const pool = mysql.createPool({
 });
 
 // Every connection works in UTC so DATETIME values round-trip consistently.
+// Pin collation: some hosts (e.g. Hostinger) ignore the client handshake charset, which otherwise
+// makes `? = 'literal'` comparisons fail with "Illegal mix of collations".
 pool.on('connection', (conn) => {
+  conn.query('SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');
   conn.query("SET time_zone = '+00:00'");
 });
 

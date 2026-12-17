@@ -17,6 +17,7 @@ async function migrate({ log = console.log } = {}) {
     ...config.dbConnectionOptions(),
   });
   try {
+    await conn.query("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
     await conn.query("SET time_zone = '+00:00'");
     await conn.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       version VARCHAR(100) NOT NULL PRIMARY KEY,
