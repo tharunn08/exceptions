@@ -25,7 +25,7 @@ function createApp() {
         'default-src': ["'self'"],
         'script-src': ["'self'"],
         'style-src': ["'self'", "'unsafe-inline'"],
-        'img-src': ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org'],
+        'img-src': ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org'],
         'connect-src': ["'self'", 'ws:', 'wss:'],
         'font-src': ["'self'", 'data:'],
         'object-src': ["'none'"],
@@ -34,6 +34,9 @@ function createApp() {
       },
     },
     crossOriginEmbedderPolicy: false,
+    // OpenStreetMap's tile policy rejects requests without a Referer ("Access denied" tiles).
+    // Send only the origin to other sites, never the full URL (tracking tokens stay private).
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     hsts: config.isProd ? { maxAge: 15552000, includeSubDomains: true } : false,
   }));
 

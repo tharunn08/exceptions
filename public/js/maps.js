@@ -6,8 +6,9 @@
 
   M.create = function create(el, { center = [12.9716, 77.5946], zoom = 12, interactive = true } = {}) {
     const map = L.map(el, { zoomControl: interactive, scrollWheelZoom: interactive, dragging: interactive, attributionControl: true }).setView(center, zoom);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19, subdomains: 'abc', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    // Single host per OSM's current tile guidance; the Referer (origin only) is required by their usage policy
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
     setTimeout(() => map.invalidateSize(), 200);
     return map;
