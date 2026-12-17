@@ -104,10 +104,10 @@ router.post('/shipments/:number/status', adminOnly, asyncH(async (req, res) => {
 }));
 
 router.post('/shipments/:number/assign', adminOnly, asyncH(async (req, res) => {
-  const v = validate(req.body, { agentCode: { type: 'string', required: true, max: 20, label: 'Agent' } });
+  const v = validate(req.body, { agentCode: { type: 'string', required: true, max: 20, label: 'Agent' }, reason: { type: 'string', max: 300 }, replace: { type: 'bool' } });
   const a = await db.one('SELECT user_id FROM delivery_agents WHERE agent_code = ?', [v.agentCode]);
   if (!a) throw notFound('Agent not found');
-  res.status(201).json(await delivery.assign({ shipmentNumber: req.params.number, agentUserId: a.user_id, actor: req.user }));
+  res.status(201).json(await delivery.assign({ shipmentNumber: req.params.number, agentUserId: a.user_id, actor: req.user, reason: v.reason, replace: v.replace }));
 }));
 router.post('/shipments/:number/unassign', adminOnly, asyncH(async (req, res) => {
   res.json(await delivery.unassign({ shipmentNumber: req.params.number, actor: req.user, note: req.body && req.body.note }));

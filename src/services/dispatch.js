@@ -209,8 +209,14 @@ async function expireOffers() {
   return due.length;
 }
 
-async function tick() {
-  if (running) { kicked = true; return; }
+let current = null;
+/** One worker pass. Concurrent callers share the in-flight pass instead of running a second one. */
+function tick() {
+  if (current) { kicked = true; return current; }
+  current = runTick().finally(() => { current = null; });
+  return current;
+}
+async function runTick() {
   running = true;
   try {
     const cfg = await settings.get('dispatch');
@@ -250,7 +256,9 @@ async function tick() {
 }
 
 let kickTimer = null;
-function kick() { clearTimeout(kickTimer); kickTimer = setTimeout(() => tick(), 150); if (kickTimer.unref) kickTimer.unref(); }
+function kick() {
+  if (process.env.DISABLE_DISPATCH_WORKER === 'true') return; // tests drive tick() explicitly
+  clearTimeout(kickTimer); kickTimer = setTimeout(() => tick(), 150); if (kickTimer.unref) kickTimer.unref(); }
 
 async function start() {
   if (timer) return;
@@ -262,7 +270,7 @@ async function start() {
                   SELECT s.id, 'UNASSIGNED', 5, UTC_TIMESTAMP() FROM shipments s
                    WHERE s.status IN ('ORDER_CONFIRMED','PROCESSING','PACKED','READY_FOR_DISPATCH') AND s.fulfilment_mode = 'AGENT' AND s.direction = 'FORWARD'
                      AND NOT EXISTS (SELECT 1 FROM driver_assignments a WHERE a.shipment_id = s.id AND a.status IN ('OFFERED','ACCEPTED'))
-                     AND NOT EXISTS (SELECT 1 FROM dispatch_jobs j WHERE j.shipment_id = s.id)`);
+                     AND NOT EXISTS (SELECT 1 FROM dispatch_jobs j WHERE j.shipment_id = s.id AND j.status IN ('QUEUED','PROCESSING','WAITING_CAPACITY'))`);
   timer = setInterval(tick, Math.max(1, cfg.workerIntervalSeconds) * 1000);
   timer.unref();
   kick();
@@ -275,6 +283,8 @@ async function retry(jobId, actor) {
     const j = await t.one('SELECT * FROM dispatch_jobs WHERE id = ? FOR UPDATE', [jobId]);
     if (!j) throw notFound('Job not found');
     if (!['FAILED', 'WAITING_CAPACITY', 'CANCELLED'].includes(j.status)) throw conflict(`Job is ${j.status.toLowerCase()}`);
+    const live = await t.one("SELECT id FROM dispatch_jobs WHERE shipment_id = ? AND status IN ('QUEUED','PROCESSING','WAITING_CAPACITY') AND id <> ?", [j.shipment_id, j.id]);
+    if (live) throw conflict('This shipment already has a newer dispatch job in the queue');
     if (j.status === 'CANCELLED') {
       await enqueue(t, j.shipment_id, 'MANUAL_RETRY');
     } else {
@@ -287,10 +297,19 @@ async function retry(jobId, actor) {
 }
 
 async function retryAllWaiting(actor) {
-  const r = await db.query("UPDATE dispatch_jobs SET status = 'QUEUED', next_run_at = UTC_TIMESTAMP(), attempts = 0 WHERE status IN ('WAITING_CAPACITY','FAILED')");
-  await db.tx((t) => audit(t, { actor, action: 'DISPATCH_RETRY_ALL', entityType: 'DISPATCH', entityRef: 'ALL', details: { jobs: r.affectedRows } }));
+  const w = await db.query("UPDATE dispatch_jobs SET status = 'QUEUED', next_run_at = UTC_TIMESTAMP(), attempts = 0 WHERE status = 'WAITING_CAPACITY'");
+  // FAILED jobs: requeue the latest per shipment, unless the shipment already has a live job or is no longer dispatchable
+  const failed = await db.query(`SELECT MAX(j.id) AS id FROM dispatch_jobs j JOIN shipments s ON s.id = j.shipment_id
+                                  WHERE j.status = 'FAILED' AND s.status IN (${PRE_PICKUP.map(() => '?').join(',')})
+                                    AND NOT EXISTS (SELECT 1 FROM dispatch_jobs o WHERE o.shipment_id = j.shipment_id AND o.status IN ('QUEUED','PROCESSING','WAITING_CAPACITY'))
+                                  GROUP BY j.shipment_id`, PRE_PICKUP);
+  let n = w.affectedRows;
+  for (const f of failed) {
+    try { n += (await db.query("UPDATE dispatch_jobs SET status = 'QUEUED', next_run_at = UTC_TIMESTAMP(), attempts = 0, last_error = NULL WHERE id = ? AND status = 'FAILED'", [f.id])).affectedRows; } catch (e) { if (e.code !== 'ER_DUP_ENTRY') throw e; }
+  }
+  await db.tx((t) => audit(t, { actor, action: 'DISPATCH_RETRY_ALL', entityType: 'DISPATCH', entityRef: 'ALL', details: { jobs: n } }));
   kick();
-  return { requeued: r.affectedRows };
+  return { requeued: n };
 }
 
 /** Preview the ranking for a shipment without assigning (used by the UI and the copilot). */

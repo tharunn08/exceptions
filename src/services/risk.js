@@ -320,6 +320,7 @@ async function recomputeAll(reason = 'EVENT') {
 // Event-driven refresh after any stock movement (debounced, off the request path)
 let debounce = null;
 inventory.onChange(() => {
+  if (process.env.NODE_ENV === 'test') return; // tests call recomputeAll() explicitly
   clearTimeout(debounce);
   debounce = setTimeout(() => recomputeAll('STOCK_CHANGE').catch((e) => console.error('[risk]', e.message)), 1500);
   if (debounce.unref) debounce.unref();
