@@ -102,22 +102,51 @@ Roles: `CUSTOMER`, `AGENT`, `SUPPORT` (read everything, NDR actions, requests, c
 
 bcrypt (cost 11) · opaque session tokens (hashed in DB, HttpOnly, SameSite=Lax, Secure in prod) · double-submit CSRF · login lockout (5 failures / 15 min) · role checks on every route and socket room · parameterised SQL only · output escaping in all templates + strict CSP (`script-src 'self'`) · Helmet headers, HSTS, HTTPS redirect in production · rate limits (global, login, checkout, geocoding, tracking verify) · magic-byte checked uploads stored outside the web root and served only to the owner/agent/ops · masked PII on public pages · HMAC-signed webhooks · AES-256-GCM for recoverable secrets · CSV formula-injection guard · full audit log.
 
-## Local setup
+## Local setup (VS Code)
+
+Prerequisites: **Node.js 20+**, **MySQL 8** (or MariaDB 10.6+) — or Docker Desktop instead of installing MySQL.
 
 ```bash
-cp .env.example .env            # set DB_* and DEMO_* values, NODE_ENV=development, COOKIE_SECURE=false
+git clone https://github.com/tharunn08/exceptions.git
+cd exceptions
+code .                                    # open in VS Code
 npm install
-npm start                        # runs migrations + idempotent seed, serves http://localhost:3000
+cp .env.development.example .env          # Windows PowerShell: copy .env.development.example .env
 ```
 
-Tests (need a MySQL/MariaDB user allowed to create `shiptrack_test`):
+Database — pick one:
+
+- **Installed MySQL:** run `db/create-local-db.sql` as root (MySQL Workbench → open file → run, or `mysql -u root -p < db/create-local-db.sql`). Change `change_me_local` in that file and in `.env` to your own password.
+- **Docker:** `docker compose up -d` (MySQL 8 on port 3306, matches the defaults in `.env.development.example`).
+
+Fill the `DEMO_*_PASSWORD` values in `.env` (your choice), then:
 
 ```bash
-npm test                                         # 34 end-to-end API tests
-BASE_URL=http://localhost:3000 ADMIN_PW=… AGENT_PW=… python3 test/ui/ui_check.py   # browser walkthrough
+npm run doctor     # checks Node, .env and MySQL connection
+npm start          # migrations + seed run automatically → http://localhost:3000
 ```
 
-Demo accounts (passwords come from your `DEMO_*` env vars): `admin@shiptrack.demo`, `support@shiptrack.demo`, `ravi.agent@shiptrack.demo`, `meena.agent@shiptrack.demo`, `arjun.agent@shiptrack.demo`, `priya@shiptrack.demo`.
+Or press **F5** in VS Code (“Start ShipTrack”, `.vscode/launch.json`).
+
+| Open | Sign in with |
+|---|---|
+| http://localhost:3000 | register a new customer, or `priya@shiptrack.demo` / `DEMO_CUSTOMER_PASSWORD` |
+| http://localhost:3000/admin/ | `admin@shiptrack.demo` / `DEMO_ADMIN_PASSWORD` (support: `support@shiptrack.demo`) |
+| http://localhost:3000/agent/ | `ravi.agent@shiptrack.demo` / `DEMO_AGENT_PASSWORD` (also `meena.agent@…`, `arjun.agent@…`) |
+
+Tips:
+- `localhost` counts as a secure origin, so “Use My Current Location” and device GPS work without HTTPS. Open the agent app in a second browser (or a private window) so customer and agent sessions don’t share cookies.
+- Map tiles and address lookup need internet access (OpenStreetMap).
+- Delete everything and start fresh: drop + recreate the `shiptrack` database, then `npm start`.
+- To demo delay alerts quickly, lower `INACTIVITY_MINUTES` in `.env` and restart.
+
+Tests:
+
+```bash
+npm test           # 34 end-to-end API tests; drops & recreates the shiptrack_test database
+pip install playwright && playwright install chromium
+BASE_URL=http://localhost:3000 ADMIN_PW=<admin pw> AGENT_PW=<agent pw> python3 test/ui/ui_check.py   # browser walkthrough (needs a fresh DB)
+```
 
 ## Deployment (Hostinger Node.js web app or any Node host)
 

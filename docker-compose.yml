@@ -1,0 +1,20 @@
+# Optional: local MySQL 8 without installing MySQL.  docker compose up -d
+# Matches .env.development.example (user shiptrack / change_me_local).
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: shiptrack-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_change_me
+      MYSQL_DATABASE: shiptrack
+      MYSQL_USER: shiptrack
+      MYSQL_PASSWORD: change_me_local
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "3306:3306"
+    volumes:
+      - shiptrack-mysql:/var/lib/mysql
+      - ./db/docker-init.sql:/docker-entrypoint-initdb.d/01-test-db.sql:ro
+volumes:
+  shiptrack-mysql:

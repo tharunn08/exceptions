@@ -9,7 +9,9 @@
     "migrate": "node db/migrate.js",
     "seed": "node db/seed.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
-    "test:ui": "python3 test/ui/ui_check.py"
+    "test:ui": "python3 test/ui/ui_check.py",
+    "doctor": "node scripts/doctor.js",
+    "setup": "npm install && node scripts/doctor.js"
   },
   "repository": {
     "type": "git",
