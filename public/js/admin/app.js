@@ -6,14 +6,18 @@
   window.Admin = A;
 
   const NAV = [
-    ['Operations', [['dashboard', '📊', 'Command center'], ['shipments', '🚚', 'Shipments'], ['orders', '🧾', 'Orders & WISMO'], ['live-map', '🗺️', 'Live map'], ['exceptions', '⚠️', 'Exception queue', 'exc']]],
-    ['Service', [['returns', '↩️', 'Returns & refunds'], ['support', '💬', 'Complaints'], ['agents', '🛵', 'Delivery agents']]],
-    ['Insights & setup', [['analytics', '📈', 'Performance'], ['inventory', '📦', 'Inventory'], ['integrations', '🔌', 'Integrations'], ['audit', '🛡️', 'Audit history']]],
+    ['Operations', [['dashboard', 'grid', 'Command center'], ['shipments', 'truck', 'Shipments'], ['orders', 'receipt', 'Orders & WISMO'], ['live-map', 'map', 'Live map'], ['exceptions', 'alert', 'Exception queue', 'exc']]],
+    ['Dispatch', [['dispatch', 'zap', 'Dispatch intelligence', 'disp'], ['dispatch-rules', 'sliders', 'Assignment rules'], ['agents', 'bike', 'Delivery agents']]],
+    ['Inventory & supply', [['inventory-intel', 'box', 'Inventory intelligence'], ['stockouts', 'alert', 'Stock-out predictions', 'risk'], ['replenishment', 'refresh', 'Smart replenishment'], ['forecasting', 'trend', 'Demand forecasting'],
+      ['forecast-accuracy', 'chart', 'Forecast accuracy'], ['suppliers', 'factory', 'Supplier intelligence'], ['purchase-orders', 'clipboard', 'Purchase orders'], ['reconciliation', 'scan', 'Stock reconciliation'], ['abc-xyz', 'layers', 'ABC / XYZ'], ['overstock', 'tag', 'Overstock & dead stock']]],
+    ['Planning', [['alerts', 'bell', 'Alerts', 'ops'], ['simulator', 'flask', 'Crisis simulator'], ['copilot', 'help', 'Inventory copilot'], ['reports', 'file', 'Reports']]],
+    ['Service', [['returns', 'undo', 'Returns & refunds'], ['support', 'message', 'Complaints']]],
+    ['Setup', [['analytics', 'chart', 'Performance'], ['inventory', 'box', 'Stock ledger'], ['integrations', 'plug', 'Integrations'], ['audit', 'shield', 'Audit history']]],
   ];
 
   function loginScreen(msg) {
     document.getElementById('root').innerHTML = `<div class="login-wrap"><div class="card card-pad login-card">
-      <div class="logo" style="margin-bottom:18px"><span class="logo-mark">◆</span>ShipTrack<small>Operations</small></div>
+      <div class="logo" style="margin-bottom:18px"><span class="logo-mark">${ST.icon('box', 18)}</span>ShipTrack<small>Operations</small></div>
       <h2>Sign in to the command center</h2><p class="muted small">Admin and support staff only.</p>
       ${msg ? `<div class="alert alert-warn" style="margin-bottom:12px">${esc(msg)}</div>` : ''}
       <form id="lf" novalidate>${ST.field('email', 'Work email', '<input id="f-email" name="email" type="email" autocomplete="username" required>')}${ST.field('password', 'Password', '<input id="f-password" name="password" type="password" autocomplete="current-password" required>')}
@@ -32,12 +36,12 @@
 
   function shell() {
     document.getElementById('root').innerHTML = `<div class="shell">
-      <aside class="sidebar" id="sidebar"><a class="logo" href="#/dashboard"><span class="logo-mark">◆</span>ShipTrack<small>Ops</small></a>
-        ${NAV.map(([g, items]) => `<div class="side-group">${g}</div>${items.map(([k, ic, label, cnt]) => `<a class="side-link" href="#/${k}" data-nav="${k}">${ic} ${label}${cnt ? `<span class="count hidden" id="cnt-${cnt}"></span>` : ''}</a>`).join('')}`).join('')}
-        <div class="side-group">Other apps</div><a class="side-link" href="/" target="_blank" rel="noopener">🛍️ Storefront</a><a class="side-link" href="/agent/" target="_blank" rel="noopener">📱 Agent app</a>
+      <aside class="sidebar" id="sidebar"><a class="logo" href="#/dashboard"><span class="logo-mark">${ST.icon('box', 18)}</span>ShipTrack<small>Ops</small></a>
+        ${NAV.map(([g, items]) => `<div class="side-group">${g}</div>${items.map(([k, ic, label, cnt]) => `<a class="side-link" href="#/${k}" data-nav="${k}">${ST.icon(ic, 16)}${label}${cnt ? `<span class="count hidden" id="cnt-${cnt}"></span>` : ''}</a>`).join('')}`).join('')}
+        <div class="side-group">Other apps</div><a class="side-link" href="/" target="_blank" rel="noopener">${ST.icon('store', 16)}Storefront</a><a class="side-link" href="/agent/" target="_blank" rel="noopener">${ST.icon('phone', 16)}Agent app</a>
       </aside>
       <div class="main">
-        <div class="appbar"><button class="btn btn-ghost btn-sm menu-btn" id="menu" aria-label="Menu">☰</button><div class="title" id="title">Command center</div>
+        <div class="appbar"><button class="btn btn-ghost btn-sm menu-btn" id="menu" aria-label="Menu">${ST.icon('menu', 18)}</button><div class="title" id="title">Command center</div>
           <div class="right"><span id="live" class="small muted"></span><span id="bell"></span><span class="small muted">${esc(A.user.name)} · ${ST.badge(A.user.role === 'ADMIN' ? 'APPROVED' : 'INFO', A.user.role === 'ADMIN' ? 'Admin' : 'Support')}</span><button class="btn btn-secondary btn-sm" id="logout">Sign out</button></div></div>
         <div class="content" id="view"></div>
       </div></div>`;
@@ -59,7 +63,7 @@
     document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === name));
     const view = document.getElementById('view');
     const fn = A.views[name];
-    if (!fn) { view.innerHTML = ST.emptyState('🧭', 'Not found', 'This section does not exist.'); return; }
+    if (!fn) { view.innerHTML = ST.emptyState('compass', 'Not found', 'This section does not exist.'); return; }
     A.current = { name, args };
     if (!silent) view.innerHTML = '<div class="spinner"></div>';
     try { await fn(view, ...args); } catch (e) {
@@ -68,11 +72,13 @@
     }
   }
 
+  const setCount = (id, n) => { const el = document.getElementById(`cnt-${id}`); if (el) { el.textContent = n; el.classList.toggle('hidden', !n); } };
   async function counts() {
     try {
-      const d = await ST.get('/api/admin/dashboard');
-      const n = d.kpis.open_alerts + d.kpis.pending_requests + d.kpis.ndr_open;
-      const el = document.getElementById('cnt-exc'); if (el) { el.textContent = n; el.classList.toggle('hidden', !n); }
+      const [d, o] = await Promise.all([ST.get('/api/admin/dashboard'), ST.get('/api/admin/intel/overview')]);
+      setCount('exc', d.kpis.open_alerts + d.kpis.pending_requests + d.kpis.ndr_open);
+      setCount('risk', (o.risk.CRITICAL || 0) + (o.risk.HIGH || 0));
+      setCount('ops', o.alerts.filter((a) => ['CRITICAL', 'HIGH'].includes(a.severity)).reduce((x, a) => x + a.n, 0));
     } catch (_) { /* ignore */ }
   }
 
@@ -90,6 +96,10 @@
         }, 600);
       });
       sock.on('agent:location', (p) => { if (A.onLocation) A.onLocation(p); });
+      let t2 = null;
+      const refreshOn = (names) => { clearTimeout(t2); t2 = setTimeout(() => { counts(); if (A.current && names.includes(A.current.name) && !document.querySelector('.modal-backdrop')) A.refresh(); }, 800); };
+      sock.on('dispatch:assigned', (p) => { if (A.onDispatch) A.onDispatch(p); refreshOn(['dispatch', 'dashboard']); });
+      sock.on('inventory:risk', () => refreshOn(['inventory-intel', 'stockouts', 'replenishment', 'dashboard', 'alerts']));
     } catch (_) { /* realtime optional */ }
   }
 
@@ -116,9 +126,36 @@
     const max = Math.max(1, ...rows.map(value));
     const w = 100 / rows.length;
     return `<svg class="chart" viewBox="0 0 100 ${height / 4}" preserveAspectRatio="none" role="img" aria-label="Bar chart" style="height:${height}px">
-      ${rows.map((r, i) => { const h = (value(r) / max) * (height / 4 - 6); return `<rect x="${i * w + w * 0.18}" y="${height / 4 - h}" width="${w * 0.64}" height="${h}" rx="0.8" fill="#2f6bff"><title>${esc(label(r))}: ${value(r)}</title></rect>`; }).join('')}
+      ${rows.map((r, i) => { const h = (value(r) / max) * (height / 4 - 6); return `<rect x="${i * w + w * 0.18}" y="${height / 4 - h}" width="${w * 0.64}" height="${h}" rx="0.4" fill="#0b6e4f"><title>${esc(label(r))}: ${value(r)}</title></rect>`; }).join('')}
     </svg><div class="row between small muted">${rows.map((r) => `<span style="flex:1;text-align:center">${esc(label(r))}</span>`).join('')}</div>`;
   };
+
+  // Chart.js is loaded on first use (served from node_modules, same origin)
+  let chartLib = null;
+  A.chartLib = () => chartLib || (chartLib = new Promise((resolve, reject) => {
+    if (window.Chart) return resolve(window.Chart);
+    const s = document.createElement('script'); s.src = '/vendor/chart.js/chart.umd.min.js';
+    s.onload = () => { const C = window.Chart; C.defaults.font.family = getComputedStyle(document.body).fontFamily; C.defaults.font.size = 12; C.defaults.color = '#5f6872'; C.defaults.plugins.legend.labels.boxWidth = 12; resolve(C); };
+    s.onerror = reject; document.head.appendChild(s);
+  }));
+  A.charts = [];
+  A.chart = async (canvas, config) => {
+    const C = await A.chartLib();
+    if (!document.body.contains(canvas)) return null;
+    const c = new C(canvas, { ...config, options: { responsive: true, maintainAspectRatio: false, animation: false, ...(config.options || {}) } });
+    A.charts.push(c);
+    return c;
+  };
+  window.addEventListener('hashchange', () => { A.charts.forEach((c) => { try { c.destroy(); } catch (_) { /* gone */ } }); A.charts = []; A.onDispatch = null; });
+  A.lastDays = (rows, n, key = 'date', val = 'count') => {
+    const map = new Map(rows.map((r) => [String(r[key]).slice(0, 10), Number(r[val])]));
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) { const d = new Date(Date.now() + 330 * 60000 - i * 86400000).toISOString().slice(0, 10); out.push({ date: d, count: map.get(d) || 0 }); }
+    return out;
+  };
+  A.lvl = (level) => `<span class="lvl lvl-${esc(level || 'NOT_SCORED')}">${esc(ST.human(level || 'not scored'))}</span>`;
+  A.num = (n, d = 0) => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
+  A.demoTag = (on) => (on ? ' <span class="tag-demo">DEMO</span>' : '');
 
   boot();
 })();

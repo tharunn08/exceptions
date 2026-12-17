@@ -64,7 +64,7 @@ async function shipmentBlock(sh, audience, orderItemsById) {
     isDelayed: !!sh.is_delayed || sh.status === 'DELAYED', delayReason: sh.delay_reason,
     eta: sh.eta_at ? { at: iso(sh.eta_at), basis: sh.eta_basis, basisLabel: eta.BASIS_LABEL[sh.eta_basis] || '', calculatedAt: iso(sh.eta_calculated_at), estimated: true } : null,
     promisedBy: iso(sh.promised_by), scheduledDate: sh.scheduled_date, deliveredAt: iso(sh.delivered_at), confirmedDelivery: sh.status === 'DELIVERED',
-    lastUpdateAt: iso(sh.last_event_at), freshness: freshness(sh), fulfilmentMode: sh.fulfilment_mode, courier,
+    lastUpdateAt: iso(sh.last_event_at), freshness: freshness(sh), fulfilmentMode: sh.fulfilment_mode, priority: sh.priority, dispatchHold: !!sh.dispatch_hold, direction: sh.direction, courier,
     timelineSteps: S.MAIN.map((s) => ({ status: s, label: S.LABELS[s] })), currentRank: S.rank(sh.status === 'DELAYED' || sh.status === 'HELD_FOR_REVIEW' ? (sh.pre_exception_status || 'ORDER_CONFIRMED') : sh.status),
     packages: pkgs.map((p) => ({
       packageNumber: p.package_number, weightGrams: p.weight_grams,

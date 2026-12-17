@@ -9,7 +9,7 @@
   // ---------------- Dashboard ----------------
   V.dashboard = async (el) => {
     A.setTitle('Operations command center');
-    const [d, exc] = await Promise.all([ST.get('/api/admin/dashboard'), ST.get('/api/admin/exceptions')]);
+    const [d, exc, ov, dp] = await Promise.all([ST.get('/api/admin/dashboard'), ST.get('/api/admin/exceptions'), ST.get('/api/admin/intel/overview'), ST.get('/api/admin/intel/dispatch')]);
     const k = d.kpis;
     const tile = (label, value, hint, href, cls = '') => `<a class="card kpi ${cls}" href="${href}" style="color:inherit;text-decoration:none"><div class="label">${label}</div><div class="value">${value}</div><div class="hint">${hint}</div></a>`;
     el.innerHTML = `
@@ -25,15 +25,28 @@
         ${tile('Delivered', k.delivered, 'All time', '#/shipments?status=DELIVERED')}
         ${tile('Agents available', `${k.agents_available}<span class="muted" style="font-size:16px"> / ${k.agents_total}</span>`, `${k.agents_busy} busy`, '#/agents')}
       </div>
-      <div class="grid grid-2" style="margin-top:18px">
-        <section class="card"><div class="card-head"><h3>Orders — last 14 days</h3><span class="small muted">from orders table</span></div><div class="card-body">${A.barChart(d.dailyOrders, { label: (r) => r.date.slice(5), value: (r) => r.count })}</div></section>
+      <div class="split-3" style="margin-top:14px">
+        <section class="card card-pad"><div class="row between"><b>Stock-out risk</b><a class="small" href="#/stockouts">Details</a></div>
+          <div class="stat-line"><span>${A.lvl('CRITICAL')}</span><b>${ov.risk.CRITICAL || 0}</b></div><div class="stat-line"><span>${A.lvl('HIGH')}</span><b>${ov.risk.HIGH || 0}</b></div>
+          <div class="stat-line"><span>Open reorder suggestions</span><b>${ov.recommendations.open}</b></div>${ov.top[0] ? `<p class="small muted" style="margin:8px 0 0">${esc(ov.top[0].name)}: ${esc(ov.top[0].reason || '')}</p>` : ''}</section>
+        <section class="card card-pad"><div class="row between"><b>Auto-dispatch</b><a class="small" href="#/dispatch">Details</a></div>
+          <div class="stat-line"><span>Status</span><b>${dp.settings.autoAssignEnabled ? (dp.settings.paused ? 'Paused' : 'Running') : 'Off'}</b></div>
+          <div class="stat-line"><span>Queued / waiting for capacity</span><b>${dp.kpis.pending} / ${dp.kpis.waitingCapacity}</b></div>
+          <div class="stat-line"><span>Free agent slots</span><b>${dp.kpis.availableCapacity}</b></div></section>
+        <section class="card card-pad"><div class="row between"><b>Purchasing &amp; stock</b><a class="small" href="#/purchase-orders">Details</a></div>
+          <div class="stat-line"><span>Open purchase orders</span><b>${ov.purchaseOrders.reduce((a, p) => a + p.n, 0)}</b></div>
+          <div class="stat-line"><span>Counts awaiting approval</span><b>${ov.pendingCounts}</b></div>
+          <div class="stat-line"><span>Stock value (cost)</span><b>${rupee(ov.stock.valueAtCostPaise)}</b></div></section>
+      </div>
+      <div class="grid grid-2" style="margin-top:14px">
+        <section class="card"><div class="card-head"><h3>Orders — last 14 days</h3><span class="small muted">from orders table</span></div><div class="card-body">${A.barChart(A.lastDays(d.dailyOrders, 14), { label: (r) => r.date.slice(8), value: (r) => r.count })}</div></section>
         <section class="card"><div class="card-head"><h3>Shipments by status</h3></div><div class="card-body">${d.statusBreakdown.length ? d.statusBreakdown.sort((a, b) => b.count - a.count).map((s) => { const tot = d.statusBreakdown.reduce((x, y) => x + y.count, 0); return `<div style="margin-bottom:10px"><div class="row between small"><span>${ST.badge(s.status, s.label)}</span><b>${s.count}</b></div><div class="bar" style="margin-top:4px"><i style="width:${(s.count / tot) * 100}%"></i></div></div>`; }).join('') : '<div class="empty small">No shipments yet</div>'}</div></section>
       </div>
       <div class="grid grid-2" style="margin-top:18px">
         <section class="card"><div class="card-head"><h3>Exception queue</h3><a href="#/exceptions" class="small">Open queue →</a></div>
-          <div class="table-wrap"><table class="table"><tbody>${exc.alerts.slice(0, 8).map((a) => `<tr class="clickable" data-go="#/shipments/${esc(a.shipment_number)}"><td>${ST.badge(a.severity)}</td><td><b>${esc(ST.human(a.alert_type))}</b><div class="small muted">${esc(a.message)}</div></td><td class="mono small">${esc(a.shipment_number)}</td><td class="small muted">${ST.rel(a.created_at)}</td></tr>`).join('') || `<tr><td>${ST.emptyState('✅', 'No open alerts', 'Everything is moving.')}</td></tr>`}</tbody></table></div></section>
-        <section class="card"><div class="card-head"><h3>Low stock</h3><a href="#/inventory" class="small">Inventory →</a></div><div class="card-body">${d.lowStock.length ? d.lowStock.map((l) => `<div class="row between" style="padding:6px 0"><span>${esc(l.name)}</span><span class="badge ${l.available <= 0 ? 'b-red' : 'b-amber'}">${l.available} left</span></div>`).join('') : '<div class="muted small">All products above their low-stock threshold.</div>'}
-          <div class="divider"></div><div class="row"><span class="small muted">Pending customer requests</span><b>${k.pending_requests}</b><span class="small muted" style="margin-left:16px">Open alerts</span><b>${k.open_alerts}</b></div></div></section>
+          <div class="table-wrap"><table class="table"><tbody>${exc.alerts.slice(0, 8).map((a) => `<tr class="clickable" data-go="#/shipments/${esc(a.shipment_number)}"><td>${ST.badge(a.severity)}</td><td><b>${esc(ST.human(a.alert_type))}</b><div class="small muted">${esc(a.message)}</div></td><td class="mono small">${esc(a.shipment_number)}</td><td class="small muted">${ST.rel(a.created_at)}</td></tr>`).join('') || `<tr><td>${ST.emptyState('check', 'No open alerts', 'Everything is moving.')}</td></tr>`}</tbody></table></div></section>
+        <section class="card"><div class="card-head"><h3>Products to watch</h3><a href="#/stockouts" class="small">Stock-out predictions →</a></div><div class="card-body">${ov.top.length ? ov.top.map((l) => `<div class="stat-line"><span><a href="#/inventory-intel/${l.id}">${esc(l.name)}</a> ${A.lvl(l.level)}<div class="small muted">${esc(l.action || l.reason || '')}</div></span><b>${l.available} left</b></div>`).join('') : '<div class="muted small">No product is projected to run short.</div>'}
+          <div class="divider"></div><div class="row"><span class="small muted">Pending customer requests</span><b>${k.pending_requests}</b><span class="small muted" style="margin-left:16px">Open delivery alerts</span><b>${k.open_alerts}</b></div></div></section>
       </div>`;
     el.querySelectorAll('[data-go]').forEach((r) => r.addEventListener('click', () => A.go(r.dataset.go)));
   };
@@ -47,7 +60,7 @@
       const r = await ST.get(`/api/admin/orders?${qsFrom({ ...f, pageSize: 20 })}`);
       const pg = A.pager(r, (p) => { f.page = p; draw(); });
       el.querySelector('#res').innerHTML = `<div class="table-wrap"><table class="table"><thead><tr><th>Order</th><th>Customer</th><th>Destination</th><th>Status</th><th>Payment</th><th class="num">Total</th><th>Placed</th></tr></thead><tbody>
-        ${r.orders.map((o) => `<tr class="clickable" data-go="#/orders/${esc(o.order_number)}"><td class="mono"><b>${esc(o.order_number)}</b>${o.source === 'API' ? '<div><span class="badge b-violet plain">API</span></div>' : ''}</td><td>${esc(o.customer_name)}<div class="small muted">${esc(o.customer_phone)}</div></td><td class="small">${esc(o.city)} ${esc(o.pincode)}</td><td>${ST.badge(o.status)}${o.shipment_count > 1 ? `<div class="small muted">${o.shipment_count} shipments</div>` : ''}</td><td>${ST.badge(o.payment_status)}</td><td class="num">${rupee(o.total_paise)}</td><td class="small">${ST.dt(o.created_at)}</td></tr>`).join('') || `<tr><td colspan="7">${ST.emptyState('🔍', 'No orders match', 'Try another search.')}</td></tr>`}
+        ${r.orders.map((o) => `<tr class="clickable" data-go="#/orders/${esc(o.order_number)}"><td class="mono"><b>${esc(o.order_number)}</b>${o.source === 'API' ? '<div><span class="badge b-violet plain">API</span></div>' : ''}</td><td>${esc(o.customer_name)}<div class="small muted">${esc(o.customer_phone)}</div></td><td class="small">${esc(o.city)} ${esc(o.pincode)}</td><td>${ST.badge(o.status)}${o.shipment_count > 1 ? `<div class="small muted">${o.shipment_count} shipments</div>` : ''}</td><td>${ST.badge(o.payment_status)}</td><td class="num">${rupee(o.total_paise)}</td><td class="small">${ST.dt(o.created_at)}</td></tr>`).join('') || `<tr><td colspan="7">${ST.emptyState('search', 'No orders match', 'Try another search.')}</td></tr>`}
       </tbody></table></div>${pg.html}`;
       pg.wire(el); el.querySelectorAll('[data-go]').forEach((r2) => r2.addEventListener('click', () => A.go(r2.dataset.go)));
     };
@@ -104,7 +117,7 @@
           <td class="small">${esc(s.dest_city)} ${esc(s.dest_pincode)}</td>
           <td class="small">${s.fulfilment_mode === 'COURIER' ? `${esc(s.courier)}<div class="mono muted">${esc(s.external_tracking_number)}</div>` : (s.agent ? `${esc(s.agent)} <span class="muted">${esc(s.agent_code)}</span>` : (s.assignment_status === 'OFFERED' ? '<span class="badge b-violet plain">Offer pending</span>' : '<span class="muted">Unassigned</span>'))}</td>
           <td class="small">${s.eta_at ? ST.dt(s.eta_at) : '—'}<div class="muted">${esc(ST.human(s.eta_basis || ''))}</div></td><td class="small">${ST.rel(s.last_event_at)}</td>
-          <td class="small">${s.cod_amount_paise ? `${rupee(s.cod_amount_paise)}<br>${ST.badge(s.cod_status)}` : '<span class="muted">—</span>'}</td></tr>`).join('') || `<tr><td colspan="7">${ST.emptyState('📭', 'No shipments match', 'Adjust the filters.')}</td></tr>`}
+          <td class="small">${s.cod_amount_paise ? `${rupee(s.cod_amount_paise)}<br>${ST.badge(s.cod_status)}` : '<span class="muted">—</span>'}</td></tr>`).join('') || `<tr><td colspan="7">${ST.emptyState('inbox', 'No shipments match', 'Adjust the filters.')}</td></tr>`}
       </tbody></table></div>${pg.html}`;
       pg.wire(el); el.querySelectorAll('[data-go]').forEach((r2) => r2.addEventListener('click', () => A.go(r2.dataset.go)));
     };
@@ -125,8 +138,8 @@
     A.setTitle('Live tracking map');
     const d = await ST.get('/api/admin/live-map');
     const stale = (a) => !a.last_location_at || (Date.now() - new Date(a.last_location_at)) > 10 * 60000;
-    el.innerHTML = `<div class="split"><div class="card card-pad"><div id="lm" class="map tall"></div><div class="small muted" style="margin-top:8px">🛵 green = device GPS · purple = <span class="tag-demo">SIMULATED</span> · grey = stale (&gt;10 min) · 🏠 active destinations</div></div>
-      <div class="card"><div class="card-head"><h3>Agents</h3></div><div class="table-wrap"><table class="table"><tbody>${d.agents.map((a) => `<tr><td><b>${esc(a.full_name)}</b><div class="small muted">${esc(a.agent_code)}</div></td><td>${ST.badge(a.availability)}</td><td class="small">${a.last_location_source === 'SIMULATED' ? '<span class="tag-demo">SIM</span> ' : ''}${ST.rel(a.last_location_at)}${stale(a) ? ' <span class="badge b-grey plain">stale</span>' : ''}</td></tr>`).join('') || `<tr><td>${ST.emptyState('📡', 'No agent locations yet', 'Agents appear when they share GPS.')}</td></tr>`}</tbody></table></div>
+    el.innerHTML = `<div class="split"><div class="card card-pad"><div id="lm" class="map tall"></div><div class="small muted" style="margin-top:8px">Agent pins: green = device GPS · purple = <span class="tag-demo">SIMULATED</span> · grey = stale (&gt;10 min) · blue = active destinations</div></div>
+      <div class="card"><div class="card-head"><h3>Agents</h3></div><div class="table-wrap"><table class="table"><tbody>${d.agents.map((a) => `<tr><td><b>${esc(a.full_name)}</b><div class="small muted">${esc(a.agent_code)}</div></td><td>${ST.badge(a.availability)}</td><td class="small">${a.last_location_source === 'SIMULATED' ? '<span class="tag-demo">SIM</span> ' : ''}${ST.rel(a.last_location_at)}${stale(a) ? ' <span class="badge b-grey plain">stale</span>' : ''}</td></tr>`).join('') || `<tr><td>${ST.emptyState('bike', 'No agent locations yet', 'Agents appear when they share GPS.')}</td></tr>`}</tbody></table></div>
       <div class="card-head"><h3>Active shipments (${d.shipments.length})</h3></div><div class="table-wrap" style="max-height:300px;overflow:auto"><table class="table"><tbody>${d.shipments.map((s) => `<tr class="clickable" data-go="#/shipments/${esc(s.shipment_number)}"><td class="mono small">${esc(s.shipment_number)}</td><td>${ST.badge(s.status, s.label)}</td><td class="small">${esc(s.agent_code || '—')}</td></tr>`).join('')}</tbody></table></div></div></div>`;
     el.querySelectorAll('[data-go]').forEach((r) => r.addEventListener('click', () => A.go(r.dataset.go)));
     const map = STMap.create(el.querySelector('#lm'), { zoom: 11 });
@@ -146,7 +159,7 @@
     const d = await ST.get('/api/admin/exceptions');
     const reqDetails = (r) => {
       const p = r.payload || {};
-      if (r.request_type === 'ADDRESS_CHANGE') return `${esc(p.line)}, ${esc(p.city)} ${esc(p.pincode)}${p.lat != null ? ' 📍' : ''}`;
+      if (r.request_type === 'ADDRESS_CHANGE') return `${esc(p.line)}, ${esc(p.city)} ${esc(p.pincode)}${p.lat != null ? ' (map pin)' : ''}`;
       if (r.request_type === 'RESCHEDULE') return `${esc(p.date)} · ${esc(ST.human(p.slot))}${p.note ? ` — ${esc(p.note)}` : ''}`;
       if (r.request_type === 'CANCELLATION') return esc(p.reason);
       return esc(p.note || p.instructions || '');
@@ -210,7 +223,7 @@
     el.innerHTML = `<div class="row between" style="margin-bottom:12px"><div class="muted small">WISMO calls, delays and other issues logged by customers or support.</div><button class="btn" id="new-c">Log a complaint</button></div>
       <div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Ticket</th><th>Order</th><th>Category</th><th>Description</th><th>Status</th><th></th></tr></thead><tbody>
       ${d.complaints.map((c) => `<tr><td class="mono small"><b>${esc(c.complaint_number)}</b><div class="muted">${esc(ST.human(c.channel))} · ${ST.rel(c.created_at)}</div></td><td class="small"><a class="mono" href="#/orders/${esc(c.order_number)}">${esc(c.order_number)}</a><br>${esc(c.customer_name)}</td><td>${esc(ST.human(c.category))}</td><td class="small" style="max-width:340px">${esc(c.description)}${c.resolution ? `<div class="muted">↳ ${esc(c.resolution)}</div>` : ''}</td><td>${ST.badge(c.status)}</td>
-        <td>${c.status !== 'RESOLVED' ? `<button class="btn btn-sm btn-secondary" data-res="${esc(c.complaint_number)}">Resolve</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="6">${ST.emptyState('💬', 'No complaints', 'Nothing logged yet.')}</td></tr>`}</tbody></table></div></div>`;
+        <td>${c.status !== 'RESOLVED' ? `<button class="btn btn-sm btn-secondary" data-res="${esc(c.complaint_number)}">Resolve</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="6">${ST.emptyState('message', 'No complaints', 'Nothing logged yet.')}</td></tr>`}</tbody></table></div></div>`;
     el.querySelector('#new-c').addEventListener('click', () => complaintModal(''));
     el.querySelectorAll('[data-res]').forEach((b) => b.addEventListener('click', () => ST.modal({ title: `Resolve ${b.dataset.res}`, submitLabel: 'Resolve', body: field('resolution', 'Resolution (sent to customer)', '<textarea name="resolution" required></textarea>'),
       onSubmit: async (fd) => { await ST.post(`/api/admin/complaints/${encodeURIComponent(b.dataset.res)}/resolve`, { resolution: fd.get('resolution') }); ST.toast('Resolved', 'ok'); A.refresh(); } })));
