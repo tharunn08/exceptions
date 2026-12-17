@@ -8,7 +8,7 @@
   async function render() {
     let data;
     try { data = await ST.get(`/api/products/${encodeURIComponent(slug || '')}`); } catch (e) {
-      main.innerHTML = ST.emptyState('🔍', 'Product not found', 'It may have been removed.', '<a class="btn" href="/">Back to store</a>');
+      main.innerHTML = ST.emptyState('search', 'Product not found', 'It may have been removed.', '<a class="btn" href="/">Back to store</a>');
       return;
     }
     const p = data.product;
@@ -21,7 +21,7 @@
         <div class="stack">
           <div class="eyebrow">${esc(p.categoryName)}</div>
           <h1>${esc(p.name)}</h1>
-          <div class="row"><span class="stars">★ ${p.rating.toFixed(1)}</span><span class="muted small">SKU ${esc(p.sku)}</span></div>
+          <div class="row"><span class="stars">Rated ${p.rating.toFixed(1)} / 5</span><span class="muted small">SKU ${esc(p.sku)}</span></div>
           <div><span class="price" style="font-size:28px">${rupee(p.pricePaise)}</span><span class="mrp">${rupee(p.mrpPaise)}</span><span class="off">${off}% off</span><div class="small muted">Inclusive of all taxes</div></div>
           <p>${esc(p.description)}</p>
           <div class="stock ${p.available <= 0 ? 'out' : (p.stockLabel.startsWith('Only') ? 'low' : 'in')}">${esc(p.stockLabel)}</div>
@@ -31,8 +31,8 @@
             <a class="btn btn-lg btn-secondary" href="/cart.html">View cart</a>
           </div>
           <div class="card card-pad small">
-            <div>🚚 <b>Delivery:</b> Bengaluru next day, rest of India 2–3 days (estimates shown at checkout).</div>
-            <div>📍 <b>Live tracking</b> with agent location once your package is picked up.</div>
+            <div>${ST.icon('truck', 15)} <b>Delivery:</b> Bengaluru next day, rest of India 2–3 days (estimates shown at checkout).</div>
+            <div>${ST.icon('pin', 15)} <b>Live tracking</b> with agent location once your package is picked up.</div>
             <div>↩️ <b>Easy returns</b> within 7 days of delivery.</div>
           </div>
         </div>

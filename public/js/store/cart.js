@@ -28,7 +28,7 @@
   async function render() {
     let cart;
     try { cart = user && user.role === 'CUSTOMER' ? await ST.get('/api/cart') : await guestView(); } catch (e) { main.innerHTML = `<div class="alert alert-bad">${esc(ST.errorText(e))}</div>`; return; }
-    if (!cart.items.length) { main.innerHTML = `<div class="card">${ST.emptyState('🛒', 'Your cart is empty', 'Browse the store and add something you like.', '<a class="btn" href="/">Start shopping</a>')}</div>`; return; }
+    if (!cart.items.length) { main.innerHTML = `<div class="card">${ST.emptyState('cart', 'Your cart is empty', 'Browse the store and add something you like.', '<a class="btn" href="/">Start shopping</a>')}</div>`; return; }
     const issues = cart.items.some((i) => i.stockIssue);
     main.innerHTML = `<div class="split">
       <div class="card card-pad">${cart.items.map((i) => `<div class="cart-line">

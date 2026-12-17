@@ -71,7 +71,7 @@
         </div>
         ${owner && s.deliveryCode ? `<div class="row" style="margin-bottom:14px;align-items:center"><div class="code-box" aria-label="Delivery code">${esc(s.deliveryCode)}</div><div class="small muted" style="max-width:360px">Share this <b>delivery code</b> with the agent only when you receive the package. It proves the handover happened.</div></div>` : ''}
         ${showMap ? `<div class="map" id="map-${esc(s.shipmentNumber)}"></div>
-          <div class="small muted" style="margin:6px 0 12px" id="maplegend-${esc(s.shipmentNumber)}">${agentLoc ? `🛵 Agent location ${agentLoc.source === 'SIMULATED' ? '<span class="tag-demo">SIMULATED GPS</span>' : '(device GPS)'} updated ${ST.rel(agentLoc.at)}${agentLoc.stale ? ' — <b>location is stale</b>, the agent may be offline' : ''}` : (['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.status) && s.fulfilmentMode === 'AGENT' ? 'Agent location not shared yet.' : '🏠 Your delivery location')}</div>` : ''}
+          <div class="small muted" style="margin:6px 0 12px" id="maplegend-${esc(s.shipmentNumber)}">${agentLoc ? `Agent location ${agentLoc.source === 'SIMULATED' ? '<span class="tag-demo">SIMULATED GPS</span>' : '(device GPS)'} updated ${ST.rel(agentLoc.at)}${agentLoc.stale ? ' — <b>location is stale</b>, the agent may be offline' : ''}` : (['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.status) && s.fulfilmentMode === 'AGENT' ? 'Agent location not shared yet.' : 'Your delivery location')}</div>` : ''}
         ${s.proofOfDelivery ? `<div class="alert alert-ok" style="margin-bottom:12px"><div><strong>Proof of delivery</strong>Received by ${esc(s.proofOfDelivery.recipientName)}${s.proofOfDelivery.relation ? ` (${esc(ST.human(s.proofOfDelivery.relation))})` : ''} at ${ST.dt(s.proofOfDelivery.deliveredAt)}. ${s.proofOfDelivery.codeVerified ? 'Delivery code verified.' : ''} ${owner && s.proofOfDelivery.hasPhoto ? `<a href="/api/pod/${esc(s.shipmentNumber)}/photo" target="_blank" rel="noopener">View photo</a>` : ''} ${owner && s.proofOfDelivery.hasSignature ? ` · <a href="/api/pod/${esc(s.shipmentNumber)}/signature" target="_blank" rel="noopener">View signature</a>` : ''}</div></div>` : ''}
         <div class="grid grid-2" style="gap:18px">
           <div><h4>Items in this shipment</h4>${items(s)}</div>
@@ -118,7 +118,7 @@
       if (!m.agentMarker) m.agentMarker = L.marker([payload.lat, payload.lng], { icon: STMap.agentIcon(loc) }).addTo(m.map);
       else { m.agentMarker.setLatLng([payload.lat, payload.lng]); m.agentMarker.setIcon(STMap.agentIcon(loc)); }
       const lg = document.getElementById(`maplegend-${sn}`);
-      if (lg) lg.innerHTML = `🛵 Agent location ${payload.source === 'SIMULATED' ? '<span class="tag-demo">SIMULATED GPS</span>' : '(device GPS)'} updated just now`;
+      if (lg) lg.innerHTML = `Agent location ${payload.source === 'SIMULATED' ? '<span class="tag-demo">SIMULATED GPS</span>' : '(device GPS)'} updated just now`;
     }
   };
 })();

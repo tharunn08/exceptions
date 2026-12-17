@@ -7,7 +7,7 @@
 <linearGradient id="acc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c7ed6"/><stop offset="1" stop-color="#1864ab"/></linearGradient>
 <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#0b1b33" flood-opacity=".22"/></filter>
 </defs>
-<rect width="800" height="800" fill="url(#bg)"/><rect width="800" height="800" fill="url(#glow)"/>
+<rect width="800" height="800" fill="#f3f3f1"/>
 <ellipse cx="400" cy="690" rx="230" ry="26" fill="#0b1b33" opacity=".12"/>
 <g filter="url(#sh)">
 <rect x="345" y="110" width="110" height="70" rx="22" fill="url(#dark)"/><rect x="335" y="170" width="130" height="30" rx="12" fill="#2b2f38"/>

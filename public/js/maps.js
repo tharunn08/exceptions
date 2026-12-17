@@ -14,9 +14,9 @@
   };
 
   M.icon = (kind, glyph, extra = '') => L.divIcon({ className: '', html: `<div class="pin ${kind} ${extra}"><span>${glyph}</span></div>`, iconSize: [30, 30], iconAnchor: kind === 'agent' ? [15, 15] : [15, 30], popupAnchor: [0, -28] });
-  M.homeIcon = () => M.icon('home', '🏠');
-  M.warehouseIcon = () => M.icon('wh', '🏭');
-  M.agentIcon = (loc) => M.icon('agent', '🛵', `${loc && loc.source === 'SIMULATED' ? 'sim' : ''} ${loc && loc.stale ? 'stale' : ''}`);
+  M.homeIcon = () => M.icon('home', ST.icon('home', 14));
+  M.warehouseIcon = () => M.icon('wh', ST.icon('warehouse', 14));
+  M.agentIcon = (loc) => M.icon('agent', ST.icon('bike', 14), `${loc && loc.source === 'SIMULATED' ? 'sim' : ''} ${loc && loc.stale ? 'stale' : ''}`);
 
   M.fit = function fit(map, points, pad = 40) {
     const pts = points.filter((p) => p && p[0] != null && p[1] != null);

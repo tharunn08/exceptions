@@ -7,7 +7,7 @@
     main.innerHTML = '<div class="spinner"></div>';
     try {
       const r = await ST.get(`/api/orders?page=${page}&pageSize=10`);
-      if (!r.orders.length) { main.innerHTML = `<div class="card">${ST.emptyState('📦', 'No orders yet', 'When you place an order it will appear here with live tracking.', '<a class="btn" href="/">Start shopping</a>')}</div>`; return; }
+      if (!r.orders.length) { main.innerHTML = `<div class="card">${ST.emptyState('box', 'No orders yet', 'When you place an order it will appear here with live tracking.', '<a class="btn" href="/">Start shopping</a>')}</div>`; return; }
       const pages = Math.ceil(r.total / r.pageSize);
       main.innerHTML = `<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Order</th><th>Items</th><th>Status</th><th>Next delivery</th><th class="num">Total</th><th></th></tr></thead><tbody>
         ${r.orders.map((o) => `<tr class="clickable" data-o="${esc(o.order_number)}"><td><b class="mono">${esc(o.order_number)}</b><div class="small muted">${ST.dt(o.created_at)}</div></td>

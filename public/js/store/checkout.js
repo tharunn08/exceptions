@@ -13,7 +13,7 @@
     if (!user || user.role !== 'CUSTOMER') { location.href = '/login.html?next=/checkout.html'; return; }
     const [cart, c] = await Promise.all([ST.get('/api/cart'), ST.get('/api/config')]);
     cfg = c;
-    if (!cart.items.length) { main.innerHTML = `<div class="card">${ST.emptyState('🛒', 'Your cart is empty', 'Add products before checking out.', '<a class="btn" href="/">Shop now</a>')}</div>`; return; }
+    if (!cart.items.length) { main.innerHTML = `<div class="card">${ST.emptyState('cart', 'Your cart is empty', 'Add products before checking out.', '<a class="btn" href="/">Shop now</a>')}</div>`; return; }
     main.innerHTML = `
       <div class="steps" style="margin-bottom:10px"><span class="on">1 Cart</span>›<span class="on">2 Delivery & payment</span>›<span>3 Confirmation</span></div>
       <h1>Checkout</h1>
@@ -32,7 +32,7 @@
             <div class="row between"><h3 style="margin:0">Delivery location</h3><span id="loc-badge" class="badge b-grey plain">Address only</span></div>
             <p class="small muted" style="margin-top:6px">Share your location for a precise drop point, or drop a pin on the map. You can always edit the address fields.</p>
             <div class="row" style="margin-bottom:10px">
-              <button type="button" class="btn" id="gps-btn">📍 Use My Current Location</button>
+              <button type="button" class="btn" id="gps-btn">${ST.icon('pin', 16)}Use my current location</button>
               <button type="button" class="btn btn-secondary" id="pin-btn">Drop a pin on the map</button>
               <button type="button" class="btn btn-ghost hidden" id="clear-btn">Remove pin</button>
             </div>

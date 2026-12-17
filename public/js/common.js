@@ -21,6 +21,57 @@
     else out = `${Math.round(f / 8640) / 10} days`;
     return out === 'just now' ? out : (fut ? `in ${out}` : `${out} ago`);
   };
+  // ---------- Icons (inline SVG, 24px grid, stroke) ----------
+  const ICONS = {
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    truck: '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
+    receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+    alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+    message: '<path d="M4 5h16v11H8l-4 4z"/>',
+    bike: '<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17l4-7h5l3 7M10 10 8 6H6M15 10l-2-4h3"/>',
+    chart: '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-8"/>',
+    box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
+    plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
+    shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/>',
+    store: '<path d="M4 9h16l-1-5H5z"/><path d="M5 9v11h14V9"/><path d="M10 20v-6h4v6"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
+    cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h3l2.4 12h11l2-8H6.6"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    check: '<path d="M5 12.5 10 17l9-10"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    home: '<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/>',
+    warehouse: '<path d="M3 9 12 4l9 5v11H3z"/><path d="M7 20v-7h10v7M7 16h10"/>',
+    nav: '<path d="M3 11 21 3l-8 18-2-8z"/>',
+    cash: '<rect x="2.5" y="6" width="19" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    factory: '<path d="M3 21V10l6 4V10l6 4V6h6v15z"/><path d="M3 21h18"/>',
+    clipboard: '<rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+    layers: '<path d="M12 3 2 8l10 5 10-5z"/><path d="m2 13 10 5 10-5"/>',
+    zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    flask: '<path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/>',
+    help: '<path d="M4 5h16v11H8l-4 4z"/><path d="M10 9a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2M12 14h.01"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/>',
+    inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    play: '<path d="M7 4v16l13-8z"/>',
+    pause: '<path d="M8 4v16M16 4v16"/>',
+    tag: '<path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="16" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/>',
+  };
+  ST.icon = (name, size = 16, cls = '') => (ICONS[name] ? `<svg class="ico ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>` : '');
+  const EMOJI_ICON = { '🛒': 'cart', '📦': 'box', '🔍': 'search', '🛵': 'bike', '🧭': 'compass', '✅': 'check', '💬': 'message', '🚚': 'truck', '↩️': 'undo', '📈': 'chart', '🔌': 'plug', '🛡️': 'shield', '⚠️': 'alert', '🧾': 'receipt', '🗺️': 'map' };
   ST.qs = (k) => new URLSearchParams(location.search).get(k);
   const ACR = { gps: 'GPS', cod: 'COD', rto: 'RTO', ndr: 'NDR', api: 'API', eta: 'ETA', sla: 'SLA', pin: 'PIN', sms: 'SMS', wismo: 'WISMO', ag: 'AG' };
   ST.human = (s) => String(s || '').replace(/_/g, ' ').toLowerCase().replace(/\b[a-z]+\b/g, (w) => ACR[w] || w).replace(/^\w/, (c) => c.toUpperCase());
@@ -139,7 +190,7 @@
     wrap.className = 'modal-backdrop';
     wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" ${wide ? 'style="width:min(760px,100%)"' : ''}>
       <form novalidate>
-        <div class="modal-head"><h3>${esc(title)}</h3><button type="button" class="btn btn-ghost btn-sm" data-close aria-label="Close">✕</button></div>
+        <div class="modal-head"><h3>${esc(title)}</h3><button type="button" class="btn btn-ghost btn-sm" data-close aria-label="Close">${ST.icon('x', 16)}</button></div>
         <div class="modal-body">${body}<div class="alert alert-bad hidden" data-err></div></div>
         <div class="modal-foot"><button type="button" class="btn btn-secondary" data-close>${esc(cancelLabel)}</button>${onSubmit ? `<button class="btn ${submitClass}" type="submit">${esc(submitLabel || 'Save')}</button>` : ''}</div>
       </form></div>`;
@@ -189,7 +240,7 @@
     btn.disabled = true; btn.classList.add('loading');
     try { return await fn(); } finally { btn.disabled = false; btn.classList.remove('loading'); }
   };
-  ST.emptyState = (icon, title, text, action) => `<div class="empty"><div class="ico">${icon}</div><h3>${esc(title)}</h3><p>${esc(text)}</p>${action || ''}</div>`;
+  ST.emptyState = (icon, title, text, action) => `<div class="empty"><div class="ico">${ST.icon(EMOJI_ICON[icon] || icon, 28) || ''}</div><h3>${esc(title)}</h3><p>${esc(text)}</p>${action || ''}</div>`;
 
   // ---------- Realtime ----------
   let ioLoaded = null;
@@ -219,7 +270,7 @@
   ST.mountBell = async function mountBell(host) {
     if (!host) return;
     host.classList.add('rel');
-    host.innerHTML = `<button class="btn btn-ghost btn-sm" type="button" aria-label="Notifications" data-bell>🔔<span class="badge-count hidden" data-n></span></button><div class="notif-panel hidden" data-panel></div>`;
+    host.innerHTML = `<button class="btn btn-ghost btn-sm" type="button" aria-label="Notifications" data-bell>${ST.icon('bell', 18)}<span class="badge-count hidden" data-n></span></button><div class="notif-panel hidden" data-panel></div>`;
     const btn = host.querySelector('[data-bell]'); const panel = host.querySelector('[data-panel]'); const n = host.querySelector('[data-n]');
     const load = async () => {
       try {
@@ -243,14 +294,14 @@
     const head = document.getElementById('site-header');
     const user = await ST.me();
     if (head) {
-      head.innerHTML = `<div class="topbar"><div class="container"><span>🚚 Free delivery on orders above ₹999 · Live tracking on every order</span><span><a href="/track.html" style="color:#c9d4e5">Track an order</a> · <a href="/admin/" style="color:#c9d4e5">Operations</a> · <a href="/agent/" style="color:#c9d4e5">Delivery partners</a></span></div></div>
+      head.innerHTML = `<div class="topbar"><div class="container"><span>Free delivery above ₹999 · Cash on delivery · 7-day returns</span><span><a href="/track.html">Track order</a><a href="/agent/">Delivery partners</a><a href="/admin/">Staff login</a></span></div></div>
       <header class="header"><div class="container">
-        <a class="logo" href="/"><span class="logo-mark">◆</span>ShipTrack<small>Store</small></a>
-        <form class="search-wrap" action="/" role="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input name="q" type="search" placeholder="Search products…" aria-label="Search products" value="${esc(ST.qs('q') || '')}"></form>
+        <a class="logo" href="/"><span class="logo-mark">${ST.icon('box', 18)}</span>ShipTrack</a>
+        <form class="search-wrap" action="/" role="search">${ST.icon('search', 17)}<input name="q" type="search" placeholder="Search headphones, bottles, chargers…" aria-label="Search products" value="${esc(ST.qs('q') || '')}"></form>
         <nav class="nav">
-          ${user && user.role === 'CUSTOMER' ? `<a href="/orders.html" class="${active === 'orders' ? 'active' : ''}">📦 <span class="lbl">Orders</span></a><span id="bell"></span>` : ''}
-          <a href="/cart.html" class="${active === 'cart' ? 'active' : ''}" aria-label="Cart">🛒 <span class="lbl">Cart</span><span class="badge-count hidden" id="cart-count">0</span></a>
-          ${user ? `<button class="linklike" type="button" id="logout-btn" style="padding:8px 12px;font-weight:600;color:var(--ink-2)">Sign out</button>` : `<a href="/login.html?next=${encodeURIComponent(location.pathname + location.search)}" class="${active === 'login' ? 'active' : ''}">👤 <span class="lbl">Sign in</span></a>`}
+          ${user && user.role === 'CUSTOMER' ? `<a href="/orders.html" class="${active === 'orders' ? 'active' : ''}">${ST.icon('box', 18)}<span class="lbl">Orders</span></a><span id="bell"></span>` : ''}
+          <a href="/cart.html" class="${active === 'cart' ? 'active' : ''}" aria-label="Cart">${ST.icon('cart', 18)}<span class="lbl">Cart</span><span class="badge-count hidden" id="cart-count">0</span></a>
+          ${user ? '<button class="linklike" type="button" id="logout-btn">Sign out</button>' : `<a href="/login.html?next=${encodeURIComponent(location.pathname + location.search)}" class="${active === 'login' ? 'active' : ''}">${ST.icon('user', 18)}<span class="lbl">Sign in</span></a>`}
         </nav></div></header>`;
       const lo = document.getElementById('logout-btn');
       if (lo) lo.addEventListener('click', () => ST.logout('/'));
@@ -258,7 +309,12 @@
     }
     const foot = document.getElementById('site-footer');
     if (foot) {
-      foot.innerHTML = `<footer class="footer"><div class="container row between"><div><b>ShipTrack</b> — order management & real-time shipment tracking demo. Prices in INR. Payments in this demo are simulated; no real money is charged.</div><div>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div></div></footer>`;
+      foot.innerHTML = `<footer class="footer"><div class="container foot-cols">
+        <div><b>ShipTrack</b><p>Everyday electronics and home essentials, shipped from our Bengaluru warehouse.</p></div>
+        <div><b>Shop</b><a href="/?category=audio">Audio</a><a href="/?category=wearables">Wearables</a><a href="/?category=home-living">Home &amp; living</a><a href="/?category=bags-travel">Bags &amp; travel</a></div>
+        <div><b>Help</b><a href="/track.html">Track an order</a><a href="/orders.html">Your orders</a><span>Returns within 7 days of delivery</span><span>Cash on delivery available</span></div>
+        <div><b>About this site</b><span>Demo store: payments are simulated and no money is charged.</span><span>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</span></div>
+      </div></footer>`;
     }
     ST.refreshCartCount();
     return user;

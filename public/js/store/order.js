@@ -55,10 +55,10 @@
     const placed = ST.qs('placed') === '1';
     document.title = `Order ${o.orderNumber} · ShipTrack`;
     main.innerHTML = `
-      ${placed ? `<div class="alert alert-ok" style="margin-bottom:18px"><div><strong>🎉 Thank you! Your order is confirmed.</strong>Order <span class="mono">${esc(o.orderNumber)}</span> · ${o.shipments.length} shipment${o.shipments.length > 1 ? 's' : ''} created. ${o.payment.method === 'PREPAID_DEMO' ? 'Demo payment recorded — no real money was charged.' : 'Pay the agent in cash at delivery.'}</div></div>` : ''}
+      ${placed ? `<div class="alert alert-ok" style="margin-bottom:18px"><div><strong>Thank you — your order is confirmed.</strong>Order <span class="mono">${esc(o.orderNumber)}</span> · ${o.shipments.length} shipment${o.shipments.length > 1 ? 's' : ''} created. ${o.payment.method === 'PREPAID_DEMO' ? 'Demo payment recorded — no real money was charged.' : 'Pay the agent in cash at delivery.'}</div></div>` : ''}
       <div class="row between" style="margin-bottom:14px">
         <div><div class="small muted"><a href="/orders.html">My orders</a> ›</div><h1 style="margin:0">Order <span class="mono">${esc(o.orderNumber)}</span></h1><div class="muted small">Placed ${ST.dt(o.createdAt)}</div></div>
-        <div class="row"><span id="live" class="small muted"></span>${ST.badge(o.status)}<button class="btn btn-secondary btn-sm" id="share">🔗 Share tracking link</button></div>
+        <div class="row"><span id="live" class="small muted"></span>${ST.badge(o.status)}<button class="btn btn-secondary btn-sm" id="share">${ST.icon('link', 14)}Share tracking link</button></div>
       </div>
       ${o.split ? `<div class="alert alert-info" style="margin-bottom:16px"><div><strong>This order arrives in ${o.shipments.length} separate packages.</strong>Each package has its own tracking ID, status and delivery confirmation below.</div></div>` : ''}
       <div class="split">
@@ -111,7 +111,7 @@
       const review = s.actions.changeAddress === 'REVIEW';
       const m = ST.modal({ title: `Change delivery address · ${s.shipmentNumber}`, submitLabel: review ? 'Submit for review' : 'Update address',
         body: `${review ? '<div class="alert alert-warn" style="margin-bottom:12px"><div><strong>Needs review</strong>This shipment has passed the dispatch point. Our team (and the courier, if any) must approve before the address changes. Your current address stays in effect until then.</div></div>' : ''}
-          <button type="button" class="btn btn-sm btn-secondary" id="m-gps" style="margin-bottom:12px">📍 Use my current location</button><div class="small muted" id="m-gps-msg"></div>
+          <button type="button" class="btn btn-sm btn-secondary" id="m-gps" style="margin-bottom:12px">${ST.icon('pin', 14)}Use my current location</button><div class="small muted" id="m-gps-msg"></div>
           <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="locationSource" value="MANUAL">
           ${field('line', 'Address', `<input name="line" value="${esc(a.line)}" required>`)}${field('landmark', 'Landmark', `<input name="landmark" value="${esc(a.landmark || '')}">`)}
           <div class="form-grid">${field('city', 'City', `<input name="city" value="${esc(a.city)}">`)}${field('state', 'State', `<input name="state" value="${esc(a.state)}">`)}${field('pincode', 'PIN code', `<input name="pincode" value="${esc(a.pincode)}" maxlength="6" inputmode="numeric">`)}</div>`,
@@ -202,6 +202,6 @@
   (async () => {
     const u = await ST.storeChrome('orders');
     if (!u || u.role !== 'CUSTOMER') { location.href = `/login.html?next=${encodeURIComponent(location.pathname + location.search)}`; return; }
-    try { await load(); realtime(); } catch (e) { main.innerHTML = e.status === 404 ? ST.emptyState('📦', 'Order not found', 'Check the order number or view all your orders.', '<a class="btn" href="/orders.html">My orders</a>') : `<div class="alert alert-bad">${esc(ST.errorText(e))}</div>`; }
+    try { await load(); realtime(); } catch (e) { main.innerHTML = e.status === 404 ? ST.emptyState('box', 'Order not found', 'Check the order number or view all your orders.', '<a class="btn" href="/orders.html">My orders</a>') : `<div class="alert alert-bad">${esc(ST.errorText(e))}</div>`; }
   })();
 })();
