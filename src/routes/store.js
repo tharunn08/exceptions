@@ -35,7 +35,7 @@ router.get('/config', (_req, res) => {
 });
 
 router.get('/categories', asyncH(async (_req, res) => {
-  res.json({ categories: await db.query('SELECT c.slug, c.name, COUNT(p.id) AS count FROM categories c LEFT JOIN products p ON p.category_id = c.id AND p.is_active = 1 GROUP BY c.id ORDER BY c.name') });
+  res.json({ categories: await db.query('SELECT c.id, c.slug, c.name, COUNT(p.id) AS count FROM categories c LEFT JOIN products p ON p.category_id = c.id AND p.is_active = 1 GROUP BY c.id ORDER BY c.name') });
 }));
 
 router.get('/products', asyncH(async (req, res) => {

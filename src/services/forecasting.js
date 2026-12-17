@@ -159,7 +159,7 @@ async function productDetail(productId) {
   const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
   const daily = parse(f.daily_json);
   return {
-    forecast: { ...f, daily_json: undefined, daily, drivers: parse(f.drivers) },
+    forecast: { ...f, daily_json: undefined, daily, drivers: (parse(f.drivers) || {}).notes || [], driverInfo: parse(f.drivers) },
     history: { days, actual: pick('ACTUAL'), demo: pick('DEMO'), stockoutDays: days.filter((d) => hist.some((h) => String(h.day).slice(0, 10) === d && h.stockout)) },
     forecastDays: daily.map((_, i) => addDays(to, i + 1)),
     evaluations: evals,

@@ -109,7 +109,7 @@ async function ask(question) {
       const f = fcs[0];
       out.answer.push(`${f.name}: about ${Math.round(f.h7)} units in the next 7 days and ${Math.round(f.h30)} in 30 days${f.h30_low != null ? ` (80% range ${Math.round(f.h30_low)}–${Math.round(f.h30_high)})` : ''}.`);
       out.answer.push(`Method: ${f.method}, chosen because it had the lowest error when tested on past weeks. History: ${f.history_days} days (${f.history_source.toLowerCase()} data), sufficiency ${f.sufficiency.toLowerCase()}.`);
-      for (const d of parse(f.drivers).slice(0, 3)) out.answer.push(`• ${d}`);
+      for (const d of ((parse(f.drivers) || {}).notes || []).slice(0, 3)) out.answer.push(`• ${d}`);
     } else {
       out.answer.push('Expected demand for the next 30 days:');
       out.table = { columns: ['Product', 'Next 7 d', 'Next 30 d', 'Method', 'Data'], rows: fcs.map((f) => [f.name, Math.round(f.h7), Math.round(f.h30), f.method, `${f.history_source.toLowerCase()} · ${f.sufficiency.toLowerCase()}`]) };

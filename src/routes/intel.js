@@ -240,7 +240,7 @@ router.get('/purchase-orders', asyncH(async (req, res) => {
   if (procurement.LABELS[req.query.status]) { where.push('po.status = ?'); params.push(req.query.status); }
   if (req.query.demo !== '1') where.push('po.is_demo = 0');
   const rows = await db.query(`SELECT po.po_number, po.status, po.source, po.expedite, po.expected_delivery_date, po.actual_delivery_date, po.total_paise, po.is_demo, po.created_at,
-                                      s.name AS supplier, (SELECT COUNT(*) FROM purchase_order_items i WHERE i.po_id = po.id) AS lines
+                                      s.name AS supplier, (SELECT COUNT(*) FROM purchase_order_items i WHERE i.po_id = po.id) AS line_count
                                  FROM purchase_orders po JOIN suppliers s ON s.id = po.supplier_id WHERE ${where.join(' AND ')} ORDER BY po.id DESC LIMIT 200`, params);
   res.json({ items: rows.map((r) => ({ ...r, label: procurement.LABELS[r.status] })), labels: procurement.LABELS });
 }));
