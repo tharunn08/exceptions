@@ -8,7 +8,7 @@
   try { S.queue = JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (_) { S.queue = []; }
 
   function loginScreen(msg) {
-    root.innerHTML = `<div class="login-wrap"><div class="card card-pad login-card"><div class="logo" style="margin-bottom:16px"><span class="logo-mark">◆</span>ShipTrack<small>Partner</small></div>
+    root.innerHTML = `<div class="login-wrap"><div class="card card-pad login-card"><div class="logo" style="margin-bottom:16px"><span class="logo-mark">${ST.icon('box', 18)}</span>ShipTrack<small>Partner</small></div>
       <h2>Delivery partner sign in</h2>${msg ? `<div class="alert alert-warn" style="margin-bottom:12px">${esc(msg)}</div>` : ''}
       <form id="lf" novalidate>${field('email', 'Email', '<input id="f-email" name="email" type="email" autocomplete="username" required>')}${field('password', 'Password', '<input id="f-password" name="password" type="password" autocomplete="current-password" required>')}
       <div class="alert alert-bad hidden" id="lerr"></div><button class="btn btn-lg btn-block">Sign in</button></form>
@@ -43,12 +43,12 @@
 
   function actionButtons(s) {
     const b = [];
-    if (s.status === 'DRIVER_ASSIGNED') b.push(`<a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="${nav(s.pickup_lat, s.pickup_lng)}">🧭 Navigate to pickup</a>`, `<button class="btn btn-sm" data-do="pickup" data-s="${s.shipment_number}">Confirm pickup</button>`);
+    if (s.status === 'DRIVER_ASSIGNED') b.push(`<a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="${nav(s.pickup_lat, s.pickup_lng)}">${ST.icon('nav', 14)}Navigate to pickup</a>`, `<button class="btn btn-sm" data-do="pickup" data-s="${s.shipment_number}">Confirm pickup</button>`);
     if (s.status === 'PICKED_UP') b.push(`<button class="btn btn-sm" data-do="IN_TRANSIT" data-s="${s.shipment_number}">Start transit</button>`, `<button class="btn btn-sm btn-secondary" data-do="OUT_FOR_DELIVERY" data-s="${s.shipment_number}">Out for delivery</button>`);
     if (s.status === 'IN_TRANSIT') b.push(`<button class="btn btn-sm" data-do="OUT_FOR_DELIVERY" data-s="${s.shipment_number}">Out for delivery</button>`);
     if (s.status === 'DELAYED') b.push(`<button class="btn btn-sm" data-do="IN_TRANSIT" data-s="${s.shipment_number}">Resume: in transit</button>`, `<button class="btn btn-sm btn-secondary" data-do="OUT_FOR_DELIVERY" data-s="${s.shipment_number}">Resume: out for delivery</button>`);
-    if (s.status === 'OUT_FOR_DELIVERY') b.push(`<button class="btn btn-sm btn-ok" data-do="deliver" data-s="${s.shipment_number}">✔ Deliver (proof)</button>`, `<button class="btn btn-sm btn-danger" data-do="fail" data-s="${s.shipment_number}">Failed attempt</button>`);
-    if (s.dest_lat != null && ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELAYED'].includes(s.status)) b.push(`<a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="${nav(s.dest_lat, s.dest_lng, S.lastFix && S.lastFix.lat, S.lastFix && S.lastFix.lng)}">🧭 Navigate</a>`);
+    if (s.status === 'OUT_FOR_DELIVERY') b.push(`<button class="btn btn-sm btn-ok" data-do="deliver" data-s="${s.shipment_number}">${ST.icon('check', 14)}Deliver (proof)</button>`, `<button class="btn btn-sm btn-danger" data-do="fail" data-s="${s.shipment_number}">Failed attempt</button>`);
+    if (s.dest_lat != null && ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELAYED'].includes(s.status)) b.push(`<a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="${nav(s.dest_lat, s.dest_lng, S.lastFix && S.lastFix.lat, S.lastFix && S.lastFix.lng)}">${ST.icon('nav', 14)}Navigate</a>`);
     if (['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.status)) b.push(`<button class="btn btn-sm btn-ghost" data-do="delay" data-s="${s.shipment_number}">Report delay</button>`);
     return b.join('');
   }
@@ -56,14 +56,14 @@
   function render() {
     const me = S.me.agent; const d = S.data;
     root.innerHTML = `
-      <div class="appbar" style="position:sticky"><a class="logo" href="#" style="font-size:16px"><span class="logo-mark">◆</span>Partner</a>
+      <div class="appbar" style="position:sticky"><a class="logo" href="#" style="font-size:16px"><span class="logo-mark">${ST.icon('box', 18)}</span>Partner</a>
         <div class="right"><span id="bell"></span><button class="btn btn-ghost btn-sm" id="logout">Sign out</button></div></div>
       <div class="container" style="max-width:760px;padding-top:16px;padding-bottom:40px">
         <section class="card card-pad"><div class="row between"><div><h3 style="margin:0">Hi, ${esc(me.name.split(' ')[0])}</h3><div class="small muted">${esc(me.code)} · ${esc(ST.human(me.vehicle))} ${esc(me.vehicleNumber || '')} · ${esc(me.zone || '')}</div></div>
           <div style="text-align:right"><label class="check" style="justify-content:flex-end;margin:0"><input type="checkbox" id="avail" ${me.availability !== 'OFF_DUTY' ? 'checked' : ''}> On duty</label>${ST.badge(me.availability)}</div></div>
-          <div class="row" style="margin-top:10px"><span class="small">Delivered today <b>${S.me.stats.deliveredToday}</b></span><span class="small">All time <b>${S.me.stats.deliveredTotal}</b></span><span class="small">Active <b>${d.active.length}</b> / ${me.maxActive}</span></div></section>
+          <div class="row" style="margin-top:10px"><span class="small">Delivered today <b>${S.me.stats.deliveredToday}</b></span><span class="small">All time <b>${S.me.stats.deliveredTotal}</b></span><span class="small">Load <b>${me.load}</b> / ${me.maxActive}</span><span class="small muted">Areas ${esc((me.areas || []).join(', ') || 'any')}${me.autoDispatch ? '' : ' · auto-assign off'}</span></div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, Math.round((me.load / Math.max(1, me.maxActive)) * 100))}%"></i></div></section>
         <div style="margin-top:14px">${gpsPanel()}</div>
-        <div class="pill-tabs" style="margin:16px 0 10px"><button type="button" data-tab="tasks" class="${S.tab === 'tasks' ? 'on' : ''}">Tasks (${d.offered.length + d.active.length})</button><button type="button" data-tab="map" class="${S.tab === 'map' ? 'on' : ''}">Map</button><button type="button" data-tab="history" class="${S.tab === 'history' ? 'on' : ''}">History</button></div>
+        <div class="pill-tabs" style="margin:16px 0 10px"><button type="button" data-tab="tasks" class="${S.tab === 'tasks' ? 'on' : ''}">Tasks (${d.offered.length + d.active.length + (d.upcoming || []).length})</button><button type="button" data-tab="map" class="${S.tab === 'map' ? 'on' : ''}">Map</button><button type="button" data-tab="history" class="${S.tab === 'history' ? 'on' : ''}">History</button></div>
         <div id="tab"></div>
       </div>`;
     document.getElementById('logout').addEventListener('click', () => { stopSharing(); ST.logout('/agent/'); });
@@ -81,26 +81,29 @@
   function renderTasks(tab) {
     const d = S.data;
     tab.innerHTML = `
-      ${d.offered.length ? `<h3>New assignments</h3>${d.offered.map((o) => `<div class="task" style="border-color:#c8b8ff;background:#faf8ff"><div class="row between"><b class="mono">${esc(o.shipmentNumber)}</b><span class="small muted">offered ${ST.rel(o.offeredAt)}</span></div>
+      ${d.offered.length ? `<h3>New assignments</h3>${d.offered.map((o) => `<div class="task" style="border-color:#9fc9b7;background:#f6fbf8"><div class="row between"><b class="mono">${esc(o.shipmentNumber)}</b><span>${o.priority !== 'NORMAL' ? `<span class="lvl lvl-${o.priority === 'URGENT' ? 'CRITICAL' : 'HIGH'}">${esc(o.priority.toLowerCase())}</span> ` : ''}<span class="small muted" data-exp="${esc(o.expiresAt || '')}">${o.expiresAt ? '' : `offered ${ST.rel(o.offeredAt)}`}</span></span></div>
         <div class="small" style="margin:6px 0">Pickup: ${esc(o.pickup)} → <b>${esc(o.destination)}</b>${o.codAmountPaise ? ` · COD ${rupee(o.codAmountPaise)}` : ''}</div>
-        <div class="small muted">Customer contact details appear after you accept.</div>
+        <div class="small muted">${o.auto ? 'Matched to you automatically. ' : ''}${o.shipmentStatus !== 'READY_FOR_DISPATCH' ? `Not packed yet (${esc(o.shipmentLabel || '')}): accept now, collect when it is ready. ` : ''}Customer contact details appear after you accept.</div>
         <div class="row" style="margin-top:10px"><button class="btn btn-sm btn-ok" data-acc="${o.assignmentId}">Accept</button><button class="btn btn-sm btn-secondary" data-rej="${o.assignmentId}">Reject</button></div></div>`).join('')}` : ''}
+      ${(d.upcoming || []).length ? `<h3 style="margin-top:14px">Accepted · waiting at the warehouse</h3>${d.upcoming.map((u) => `<div class="task"><div class="row between"><b class="mono">${esc(u.shipmentNumber)}</b>${ST.badge(u.status, u.label)}</div><div class="small" style="margin-top:4px">${esc(u.pickup)} → <b>${esc(u.destination)}</b>${u.codAmountPaise ? ` · COD ${rupee(u.codAmountPaise)}` : ''}${u.priority !== 'NORMAL' ? ` · <b>${esc(u.priority.toLowerCase())}</b>` : ''}</div><div class="small muted">It moves to your active list when packing is done.</div></div>`).join('')}` : ''}
       <h3 style="margin-top:14px">Active deliveries</h3>
       ${d.active.length ? d.active.map((s) => `<div class="task"><div class="row between"><b class="mono">${esc(s.shipment_number)}</b>${ST.badge(s.status, s.label)}</div>
-        <div style="margin-top:8px"><b>${esc(s.customer_name)}</b> · <a href="tel:${esc(s.customer_phone)}">📞 ${esc(s.customer_phone)}</a></div>
-        <div class="small">${esc(s.dest_address_line)}, ${esc(s.dest_city)} ${esc(s.dest_pincode)} ${s.dest_lat != null ? `<span class="badge b-green plain">📍 ${esc(ST.human(s.dest_location_source))}</span>` : '<span class="badge b-grey plain">no map pin</span>'}</div>
+        <div style="margin-top:8px"><b>${esc(s.customer_name)}</b> · <a href="tel:${esc(s.customer_phone)}">${ST.icon('phone', 14)} ${esc(s.customer_phone)}</a></div>
+        <div class="small">${esc(s.dest_address_line)}, ${esc(s.dest_city)} ${esc(s.dest_pincode)} ${s.dest_lat != null ? `<span class="badge b-green plain">${ST.icon('pin', 12)} ${esc(ST.human(s.dest_location_source))}</span>` : '<span class="badge b-grey plain">no map pin</span>'}</div>
         ${s.delivery_instructions ? `<div class="alert alert-info" style="margin-top:8px;padding:8px 10px"><div><strong>Instructions</strong>${esc(s.delivery_instructions)}</div></div>` : ''}
-        <div class="row small" style="margin-top:8px;gap:14px">${s.cod_amount_paise ? `<span>💵 Collect <b>${rupee(s.cod_amount_paise)}</b></span>` : '<span>Prepaid — collect nothing</span>'}${s.eta_at ? `<span>ETA ${ST.dt(s.eta_at)}</span>` : ''}${s.scheduled_date ? `<span>Scheduled ${esc(s.scheduled_date)}</span>` : ''}${s.attempt_count ? `<span>Attempts ${s.attempt_count}</span>` : ''}</div>
+        <div class="row small" style="margin-top:8px;gap:14px">${s.cod_amount_paise ? `<span>${ST.icon('cash', 14)} Collect <b>${rupee(s.cod_amount_paise)}</b></span>` : '<span>Prepaid — collect nothing</span>'}${s.eta_at ? `<span>ETA ${ST.dt(s.eta_at)}</span>` : ''}${s.scheduled_date ? `<span>Scheduled ${esc(s.scheduled_date)}</span>` : ''}${s.attempt_count ? `<span>Attempts ${s.attempt_count}</span>` : ''}</div>
         ${s.status === 'DELIVERY_ATTEMPTED' ? '<div class="alert alert-warn" style="margin-top:8px"><div>Failed attempt recorded. Waiting for the customer / operations to decide re-attempt, reassignment or RTO.</div></div>' : ''}
-        <div class="row" style="margin-top:10px;gap:8px">${actionButtons(s)}</div></div>`).join('') : ST.emptyState('🛵', 'No active deliveries', 'New assignments appear here instantly.')}
+        <div class="row" style="margin-top:10px;gap:8px">${actionButtons(s)}</div></div>`).join('') : ST.emptyState('bike', 'No active deliveries', 'New assignments appear here as soon as you are matched.')}
       ${d.reversePickups.length ? `<h3 style="margin-top:14px">Reverse pickups</h3>${d.reversePickups.map((r) => `<div class="task"><div class="row between"><b class="mono">${esc(r.reverse_number)}</b>${ST.badge(r.status)}</div><div class="small">Return ${esc(r.return_number)} · ${esc(r.address_line)}, ${esc(r.city)} ${esc(r.pincode)}${r.pickup_scheduled_for ? ` · ${esc(r.pickup_scheduled_for)}` : ''}</div><div class="small muted">Status is updated by the warehouse team.</div></div>`).join('')}` : ''}`;
+    const tickExp = () => tab.querySelectorAll('[data-exp]').forEach((x) => { if (!x.dataset.exp) return; const ms = new Date(x.dataset.exp).getTime() - Date.now(); x.textContent = ms > 0 ? `accept within ${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}` : 'offer expired'; x.style.color = ms < 120000 ? 'var(--bad)' : ''; });
+    tickExp(); clearInterval(S.expTimer); S.expTimer = setInterval(() => { if (!document.body.contains(tab)) return clearInterval(S.expTimer); tickExp(); return null; }, 1000);
     tab.querySelectorAll('[data-acc]').forEach((b) => b.addEventListener('click', () => ST.busy(b, () => ST.post(`/api/agent/assignments/${b.dataset.acc}/accept`)).then(() => { ST.toast('Assignment accepted', 'ok'); load(); }).catch((e) => ST.toast(ST.errorText(e), 'bad'))));
     tab.querySelectorAll('[data-rej]').forEach((b) => b.addEventListener('click', () => ST.modal({ title: 'Reject assignment', submitLabel: 'Reject', submitClass: 'btn-danger', body: field('reason', 'Reason', '<input name="reason" required placeholder="e.g. Vehicle issue, outside my zone">'), onSubmit: async (fd) => { await ST.post(`/api/agent/assignments/${b.dataset.rej}/reject`, { reason: fd.get('reason') }); load(); } })));
     tab.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', () => doAction(b.dataset.do, b.dataset.s, b)));
   }
 
   function renderMap(tab) {
-    tab.innerHTML = '<div class="card card-pad"><div id="amap" class="map tall"></div><div class="small muted" style="margin-top:6px">🛵 you · 🏠 drops · 🏭 pickup</div></div>';
+    tab.innerHTML = '<div class="card card-pad"><div id="amap" class="map tall"></div><div class="small muted" style="margin-top:6px">Green: you · blue: drops · dark: warehouse</div></div>';
     if (S.map) S.map.remove();
     S.map = STMap.create(document.getElementById('amap'), { zoom: 12 });
     const pts = [];
@@ -115,7 +118,7 @@
   async function renderHistory(tab) {
     tab.innerHTML = '<div class="spinner"></div>';
     const { history } = await ST.get('/api/agent/history');
-    tab.innerHTML = history.length ? `<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Shipment</th><th>Delivered</th><th>Recipient</th><th>COD</th></tr></thead><tbody>${history.map((h) => `<tr><td class="mono small">${esc(h.shipment_number)}<div class="muted">${esc(h.dest_city)} ${esc(h.dest_pincode)}</div></td><td class="small">${ST.dt(h.delivered_at)}</td><td class="small">${esc(h.recipient_name || '—')}</td><td class="small">${h.cod_amount_paise ? `${rupee(h.cod_amount_paise)} ${ST.badge(h.cod_status)}` : '—'}</td></tr>`).join('')}</tbody></table></div></div>` : ST.emptyState('📋', 'No completed deliveries yet', 'Completed deliveries appear here with proof details.');
+    tab.innerHTML = history.length ? `<div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Shipment</th><th>Delivered</th><th>Recipient</th><th>COD</th></tr></thead><tbody>${history.map((h) => `<tr><td class="mono small">${esc(h.shipment_number)}<div class="muted">${esc(h.dest_city)} ${esc(h.dest_pincode)}</div></td><td class="small">${ST.dt(h.delivered_at)}</td><td class="small">${esc(h.recipient_name || '—')}</td><td class="small">${h.cod_amount_paise ? `${rupee(h.cod_amount_paise)} ${ST.badge(h.cod_status)}` : '—'}</td></tr>`).join('')}</tbody></table></div></div>` : ST.emptyState('clipboard', 'No completed deliveries yet', 'Completed deliveries appear here with proof details.');
   }
 
   function currentFix() {

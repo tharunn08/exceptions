@@ -38,7 +38,9 @@ router.get('/me', asyncH(async (req, res) => {
   const a = await db.one('SELECT da.*, u.full_name, u.email, u.phone FROM delivery_agents da JOIN users u ON u.id = da.user_id WHERE da.user_id = ?', [req.user.id]);
   const stats = await db.one(`SELECT SUM(status = 'DELIVERED' AND delivered_at >= UTC_DATE()) AS delivered_today, SUM(status = 'DELIVERED') AS delivered_total
                                 FROM shipments WHERE current_agent_user_id = ?`, [req.user.id]);
-  res.json({ agent: { name: a.full_name, email: a.email, phone: a.phone, code: a.agent_code, vehicle: a.vehicle_type, vehicleNumber: a.vehicle_number, zone: a.zone, availability: a.availability,
+  const areas = await db.query('SELECT pincode_prefix FROM agent_service_areas WHERE agent_user_id = ? ORDER BY pincode_prefix', [req.user.id]);
+  const load = await db.one("SELECT COUNT(*) AS n FROM driver_assignments WHERE agent_user_id = ? AND status IN ('OFFERED','ACCEPTED')", [req.user.id]);
+  res.json({ agent: { name: a.full_name, areas: areas.map((x) => x.pincode_prefix), load: load.n, autoDispatch: !!a.auto_dispatch_enabled, email: a.email, phone: a.phone, code: a.agent_code, vehicle: a.vehicle_type, vehicleNumber: a.vehicle_number, zone: a.zone, availability: a.availability,
     maxActive: a.max_active_shipments, lastLocation: a.last_lat != null ? { lat: a.last_lat, lng: a.last_lng, at: a.last_location_at, source: a.last_location_source } : null },
   stats: { deliveredToday: Number(stats.delivered_today || 0), deliveredTotal: Number(stats.delivered_total || 0) } });
 }));
@@ -63,17 +65,21 @@ const SHIP_COLS = `s.shipment_number, s.status, s.dest_address_line, s.dest_city
   o.order_number, o.customer_name, o.customer_phone`;
 
 router.get('/assignments', asyncH(async (req, res) => {
-  const offered = await db.query(`SELECT a.id AS assignment_id, a.offered_at, ${SHIP_COLS} FROM driver_assignments a JOIN shipments s ON s.id = a.shipment_id JOIN orders o ON o.id = s.order_id
+  const offered = await db.query(`SELECT a.id AS assignment_id, a.offered_at, a.expires_at, a.assigned_mode, s.priority, ${SHIP_COLS} FROM driver_assignments a JOIN shipments s ON s.id = a.shipment_id JOIN orders o ON o.id = s.order_id
                                     WHERE a.agent_user_id = ? AND a.status = 'OFFERED' ORDER BY a.offered_at`, [req.user.id]);
   const active = await db.query(`SELECT ${SHIP_COLS} FROM shipments s JOIN orders o ON o.id = s.order_id WHERE s.current_agent_user_id = ? AND s.status NOT IN ('DELIVERED','CANCELLED','RETURNED')
                                    ORDER BY FIELD(s.status, 'OUT_FOR_DELIVERY','DELIVERY_ATTEMPTED','IN_TRANSIT','PICKED_UP','DELAYED','DRIVER_ASSIGNED'), s.eta_at`, [req.user.id]);
+  // Accepted in advance: the parcel is still being packed, so it is not in the active list yet
+  const upcoming = await db.query(`SELECT a.id AS assignment_id, a.responded_at, s.priority, ${SHIP_COLS} FROM driver_assignments a JOIN shipments s ON s.id = a.shipment_id JOIN orders o ON o.id = s.order_id
+                                     WHERE a.agent_user_id = ? AND a.status = 'ACCEPTED' AND s.status IN ('ORDER_CONFIRMED','PROCESSING','PACKED','READY_FOR_DISPATCH') ORDER BY FIELD(s.priority,'URGENT','HIGH','NORMAL'), a.responded_at`, [req.user.id]);
   const reverse = await db.query(`SELECT rs.reverse_number, rs.status, rs.pickup_scheduled_for, r.return_number, o.order_number, o.city, o.pincode, o.address_line
                                     FROM reverse_shipments rs JOIN returns r ON r.id = rs.return_id JOIN orders o ON o.id = r.order_id
                                    WHERE rs.agent_user_id = ? AND rs.status IN ('ASSIGNED','PICKED_UP','IN_TRANSIT')`, [req.user.id]);
   // Offered assignments show area only — full contact details appear after acceptance
   res.json({
     offered: offered.map((o) => ({ assignmentId: o.assignment_id, offeredAt: o.offered_at, shipmentNumber: o.shipment_number, orderNumber: o.order_number, pickup: o.pickup_name,
-      destination: `${o.dest_city} ${o.dest_pincode}`, codAmountPaise: o.cod_amount_paise })),
+      destination: `${o.dest_city} ${o.dest_pincode}`, codAmountPaise: o.cod_amount_paise, expiresAt: o.expires_at, auto: o.assigned_mode === 'AUTO', priority: o.priority, shipmentStatus: o.status, shipmentLabel: S.LABELS[o.status] })),
+    upcoming: upcoming.map((u) => ({ assignmentId: u.assignment_id, shipmentNumber: u.shipment_number, priority: u.priority, status: u.status, label: S.LABELS[u.status], pickup: u.pickup_name, destination: `${u.dest_city} ${u.dest_pincode}`, codAmountPaise: u.cod_amount_paise })),
     active: active.map((s) => ({ ...s, label: S.LABELS[s.status], customer_phone: s.customer_phone })),
     reversePickups: reverse,
   });
