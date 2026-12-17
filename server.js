@@ -73,10 +73,14 @@ async function start() {
     console.log(`ShipTrack listening on :${config.port} (${config.env})`);
   });
   if (process.env.DISABLE_MONITOR !== 'true') monitor.start();
+  require('./src/services/risk'); // registers the inventory-change hook that keeps risk scores fresh
+  if (process.env.DISABLE_DISPATCH_WORKER !== 'true') require('./src/services/dispatch').start().catch((e) => console.error('[dispatch] start failed', e));
+  if (process.env.DISABLE_FORECAST_SCHEDULER !== 'true') require('./src/services/forecasting').startScheduler();
 
   const shutdown = (sig) => {
     console.log(`${sig} received, shutting down`);
     monitor.stop();
+    try { require('./src/services/dispatch').stop(); require('./src/services/forecasting').stopScheduler(); } catch (e) { /* not started */ }
     io.close();
     server.close(() => db.pool.end().finally(() => process.exit(0)));
     setTimeout(() => process.exit(1), 10000).unref();

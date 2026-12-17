@@ -49,8 +49,13 @@ router.patch('/availability', asyncH(async (req, res) => {
     const active = await db.one(`SELECT COUNT(*) AS n FROM shipments WHERE current_agent_user_id = ? AND status IN (${S.TRACKABLE.map(() => '?').join(',')})`, [req.user.id, ...S.TRACKABLE]);
     if (active.n) throw badRequest('Finish or hand back your active deliveries before going off duty');
   }
-  await db.query('UPDATE delivery_agents SET availability = ? WHERE user_id = ?', [availability, req.user.id]);
-  res.json({ availability });
+  const released = await db.tx(async (t) => {
+    await t.query('UPDATE delivery_agents SET availability = ? WHERE user_id = ?', [availability, req.user.id]);
+    const n = availability === 'OFF_DUTY' ? await require('../services/dispatch').releaseAgent(t, req.user.id, 'went off duty') : 0;
+    if (availability === 'AVAILABLE') t.after(() => require('../services/dispatch').kick());
+    return n;
+  });
+  res.json({ availability, released });
 }));
 
 const SHIP_COLS = `s.shipment_number, s.status, s.dest_address_line, s.dest_city, s.dest_pincode, s.dest_lat, s.dest_lng, s.dest_location_source, s.delivery_instructions,

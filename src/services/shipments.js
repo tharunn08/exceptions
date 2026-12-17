@@ -133,7 +133,8 @@ async function transition(t, shipmentOrId, to, opts = {}) {
     await t.query("UPDATE shipments SET cod_status = IF(cod_status = 'PENDING', 'NOT_COLLECTED', cod_status) WHERE id = ?", [sh.id]);
   }
   // Assignment bookkeeping
-  if (['DELIVERED', 'RETURNED', 'CANCELLED'].includes(to) || (to === 'READY_FOR_DISPATCH' && sh.current_agent_user_id)) {
+  const releasesAgent = to === 'READY_FOR_DISPATCH' && ['DRIVER_ASSIGNED', 'FAILED_DELIVERY', 'DELAYED', 'HELD_FOR_REVIEW'].includes(sh.status) && S.rank(sh.pre_exception_status || sh.status) >= S.rank('DRIVER_ASSIGNED');
+  if (['DELIVERED', 'RETURNED', 'CANCELLED'].includes(to) || releasesAgent || (to === 'READY_FOR_DISPATCH' && sh.status === 'FAILED_DELIVERY')) {
     await t.query(`UPDATE driver_assignments SET status = IF(status = 'ACCEPTED' AND ? = 'DELIVERED', 'COMPLETED', 'CANCELLED'),
                      completed_at = UTC_TIMESTAMP() WHERE shipment_id = ? AND status IN ('OFFERED','ACCEPTED')`, [to, sh.id]);
     if (to !== 'DELIVERED') await t.query('UPDATE shipments SET current_agent_user_id = NULL WHERE id = ?', [sh.id]);
@@ -150,7 +151,9 @@ async function transition(t, shipmentOrId, to, opts = {}) {
     occurredAt: opts.occurredAt, customerVisible: opts.customerVisible,
   });
 
-  const updated = await eta.refresh(t, sh.id, { force: true });
+  if (S.TERMINAL.includes(to)) await require('./dispatch').cancelJobs(t, sh.id, `Shipment ${S.LABELS[to].toLowerCase()}`);
+
+  let updated = await eta.refresh(t, sh.id, { force: true });
   const order = await recomputeOrder(t, sh.order_id);
 
   if (!opts.skipNotify) {
@@ -170,6 +173,16 @@ async function transition(t, shipmentOrId, to, opts = {}) {
   }
   t.after(() => rt.shipmentChanged(sh.order_id, { shipmentNumber: sh.shipment_number, orderNumber: order.order_number, status: to, label: S.LABELS[to] }));
   if (sh.current_agent_user_id) t.after(() => rt.toUser(sh.current_agent_user_id, 'assignment:update', { shipmentNumber: sh.shipment_number, status: to }));
+  // Agent accepted while the order was still being packed → hand over automatically once it is ready
+  if (to === 'READY_FOR_DISPATCH') {
+    const acc = await t.one("SELECT a.agent_user_id FROM driver_assignments a WHERE a.shipment_id = ? AND a.status = 'ACCEPTED'", [sh.id]);
+    if (acc) {
+      const fresh = await t.one('SELECT * FROM shipments WHERE id = ?', [sh.id]);
+      if (!fresh.current_agent_user_id) await t.query('UPDATE shipments SET current_agent_user_id = ? WHERE id = ?', [acc.agent_user_id, sh.id]);
+      updated = await transition(t, await t.one('SELECT * FROM shipments WHERE id = ?', [sh.id]), 'DRIVER_ASSIGNED', { source: 'SYSTEM', note: 'Pre-assigned agent notified that the package is ready for pickup' });
+      return updated;
+    }
+  }
   // Outbound webhook for API-sourced orders
   if (order.source === 'API') {
     const outbound = require('./integrations');

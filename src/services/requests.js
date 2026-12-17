@@ -42,6 +42,13 @@ async function applyAddress(t, order, targetShips, a, actor) {
     await shipments.addEvent(t, sh, { to: sh.status, type: 'CUSTOMER_REQUEST', source: actor && actor.role !== 'CUSTOMER' ? 'ADMIN' : 'CUSTOMER', actorId: actor ? actor.id : null,
       description: `Delivery address updated to ${a.city} ${a.pincode}.` });
     await eta.refresh(t, sh.id, { force: true });
+    // An offer not yet accepted was scored for the old address: withdraw and re-dispatch
+    const offer = await t.one("SELECT id, agent_user_id FROM driver_assignments WHERE shipment_id = ? AND status = 'OFFERED'", [sh.id]);
+    if (offer && require('./dispatch').PRE_PICKUP.includes(sh.status)) {
+      await t.query("UPDATE driver_assignments SET status = 'CANCELLED', cancel_reason = 'ADDRESS_CHANGED: re-scored for new address', completed_at = UTC_TIMESTAMP() WHERE id = ?", [offer.id]);
+      await notify(t, { audience: 'AGENT', userId: offer.agent_user_id, type: 'ASSIGNMENT_CANCELLED', title: `Offer withdrawn · ${sh.shipment_number}`, body: 'The delivery address changed, so the job is being re-dispatched.', link: '/agent/' });
+      await require('./dispatch').enqueue(t, sh.id, 'ADDRESS_CHANGED');
+    }
     if (sh.current_agent_user_id) {
       await notify(t, { audience: 'AGENT', userId: sh.current_agent_user_id, type: 'ADDRESS_CHANGED', title: `Address changed · ${sh.shipment_number}`, body: `New address: ${a.line}, ${a.city} ${a.pincode}`, link: '/agent/' });
     }

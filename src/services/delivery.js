@@ -18,18 +18,36 @@ async function activeLoad(t, agentId) {
   return r.n;
 }
 
-async function assign({ shipmentNumber, agentUserId, actor }) {
+async function assign({ shipmentNumber, agentUserId, actor, reason, replace = false }) {
+  const dispatch = require('./dispatch');
   return db.tx(async (t) => {
     const sh = await shipments.lockByNumber(t, shipmentNumber);
-    if (sh.status !== 'READY_FOR_DISPATCH') throw conflict('Only shipments that are Ready for Dispatch can be assigned');
+    if (!dispatch.PRE_PICKUP.includes(sh.status) && sh.status !== 'DRIVER_ASSIGNED') throw conflict('Only shipments that have not been picked up can be assigned. Use handover for picked-up packages.');
     if (sh.fulfilment_mode === 'COURIER') throw conflict('This shipment is handled by an external courier');
+    const current = await t.one("SELECT * FROM driver_assignments WHERE shipment_id = ? AND status IN ('OFFERED','ACCEPTED') FOR UPDATE", [sh.id]);
+    if (current && !replace) throw conflict('This shipment already has an active assignment');
+    if (current) {
+      if (!reason || reason.trim().length < 3) throw badRequest('Give a reason for changing the assigned agent', { reason: 'Required' });
+      if (current.agent_user_id === Number(agentUserId)) throw badRequest('That agent is already assigned');
+      await t.query("UPDATE driver_assignments SET status = 'CANCELLED', cancel_reason = ?, completed_at = UTC_TIMESTAMP() WHERE id = ?", [`MANUAL OVERRIDE: ${reason}`.slice(0, 255), current.id]);
+      await t.query('UPDATE shipments SET current_agent_user_id = NULL WHERE id = ?', [sh.id]);
+      await notify(t, { audience: 'AGENT', userId: current.agent_user_id, type: 'ASSIGNMENT_CANCELLED', title: `Assignment changed · ${sh.shipment_number}`, body: 'Operations reassigned this shipment to another agent.', link: '/agent/' });
+      if (sh.status === 'DRIVER_ASSIGNED') {
+        await t.query("UPDATE shipments SET status = 'READY_FOR_DISPATCH' WHERE id = ?", [sh.id]);
+        await shipments.addEvent(t, sh, { from: 'DRIVER_ASSIGNED', to: 'READY_FOR_DISPATCH', source: 'ADMIN', actorId: actor.id, customerVisible: false, description: 'Agent changed by operations; waiting for the new agent to accept.' });
+      }
+      t.after(() => rt.toUser(current.agent_user_id, 'assignment:update', { shipmentNumber: sh.shipment_number }));
+    }
     const agent = await t.one(`SELECT da.*, u.full_name, u.is_active FROM delivery_agents da JOIN users u ON u.id = da.user_id WHERE da.user_id = ? FOR UPDATE`, [agentUserId]);
     if (!agent || !agent.is_active) throw notFound('Delivery agent not found');
     if (agent.availability === 'OFF_DUTY') throw conflict(`${agent.full_name} is off duty`);
     if (await activeLoad(t, agent.user_id) >= agent.max_active_shipments) throw conflict(`${agent.full_name} already has the maximum number of active shipments`);
     let res;
+    const decId = await dispatch.decision(t, { shipmentId: sh.id, mode: 'MANUAL', outcome: 'ASSIGNED', agentUserId: agent.user_id, actorId: actor.id,
+      explanation: `Manually assigned by ${actor.full_name || 'operations'} to ${agent.full_name} (${agent.agent_code})${reason ? `: ${reason}` : ''}.` });
     try {
-      res = await t.query('INSERT INTO driver_assignments (shipment_id, agent_user_id, assigned_by) VALUES (?,?,?)', [sh.id, agent.user_id, actor.id]);
+      res = await t.query("INSERT INTO driver_assignments (shipment_id, agent_user_id, assigned_by, assigned_mode, decision_id) VALUES (?,?,?, 'MANUAL', ?)", [sh.id, agent.user_id, actor.id, decId]);
+      await dispatch.cancelJobs(t, sh.id, `Manually assigned by ${actor.full_name || 'operations'}`);
     } catch (e) {
       if (e.code === 'ER_DUP_ENTRY') throw conflict('This shipment already has an active assignment');
       throw e;
@@ -38,7 +56,7 @@ async function assign({ shipmentNumber, agentUserId, actor }) {
       description: `Assignment offered to ${agent.full_name} (${agent.agent_code}); awaiting acceptance.` });
     await notify(t, { audience: 'AGENT', userId: agent.user_id, type: 'NEW_ASSIGNMENT', title: `New assignment ${sh.shipment_number}`,
       body: `Pickup at ${sh.pickup_name}. Deliver to ${sh.dest_city} ${sh.dest_pincode}. Accept or reject in your dashboard.`, link: '/agent/', shipmentId: sh.id, orderId: sh.order_id });
-    await audit(t, { actor, action: 'ASSIGNMENT_OFFERED', entityType: 'SHIPMENT', entityRef: sh.shipment_number, details: { agent: agent.agent_code } });
+    await audit(t, { actor, action: current ? 'ASSIGNMENT_OVERRIDDEN' : 'ASSIGNMENT_OFFERED', entityType: 'SHIPMENT', entityRef: sh.shipment_number, details: { agent: agent.agent_code, reason, previousAgent: current ? current.agent_user_id : null } });
     t.after(() => { rt.toUser(agent.user_id, 'assignment:new', { shipmentNumber: sh.shipment_number }); rt.toOps('shipment:update', { shipmentNumber: sh.shipment_number }); });
     return { assignmentId: res.insertId };
   });
@@ -55,12 +73,17 @@ async function respond({ assignmentId, agent, accept, reason }) {
       await t.query('UPDATE shipments SET current_agent_user_id = ? WHERE id = ?', [agent.id, sh.id]);
       await t.query("UPDATE delivery_agents SET availability = 'BUSY' WHERE user_id = ? AND availability = 'AVAILABLE'", [agent.id]);
       const fresh = await t.one('SELECT * FROM shipments WHERE id = ?', [sh.id]);
-      await shipments.transition(t, fresh, 'DRIVER_ASSIGNED', { actor: agent, source: 'AGENT' });
+      if (fresh.status === 'READY_FOR_DISPATCH') await shipments.transition(t, fresh, 'DRIVER_ASSIGNED', { actor: agent, source: 'AGENT' });
+      else {
+        // Early acceptance reserves the agent; pickup starts only once the package is ready for dispatch
+        await shipments.addEvent(t, fresh, { to: fresh.status, type: 'ASSIGNMENT', source: 'AGENT', actorId: agent.id, customerVisible: false, description: `${agent.full_name} accepted in advance; pickup starts when the package is ready for dispatch.` });
+      }
     } else {
       if (!reason) throw badRequest('Please give a reason for rejecting');
       await t.query("UPDATE driver_assignments SET status = 'REJECTED', reject_reason = ?, responded_at = UTC_TIMESTAMP() WHERE id = ?", [reason.slice(0, 255), a.id]);
       await shipments.addEvent(t, sh, { to: sh.status, type: 'ASSIGNMENT', source: 'AGENT', actorId: agent.id, customerVisible: false, description: `Assignment rejected by agent: ${reason}` });
-      await notify(t, { audience: 'ADMIN', type: 'ASSIGNMENT_REJECTED', title: `Assignment rejected · ${sh.shipment_number}`, body: `${agent.full_name}: ${reason}. Please reassign.`, link: `/admin/#/shipments/${sh.shipment_number}`, shipmentId: sh.id });
+      await require('./dispatch').enqueue(t, sh.id, 'REJECTED', { exclude: [agent.id] });
+      await notify(t, { audience: 'ADMIN', type: 'ASSIGNMENT_REJECTED', title: `Assignment rejected · ${sh.shipment_number}`, body: `${agent.full_name}: ${reason}. Auto-dispatch is finding another agent.`, link: `/admin/#/shipments/${sh.shipment_number}`, shipmentId: sh.id });
     }
     await audit(t, { actor: agent, action: accept ? 'ASSIGNMENT_ACCEPTED' : 'ASSIGNMENT_REJECTED', entityType: 'SHIPMENT', entityRef: sh.shipment_number });
     t.after(() => rt.toOps('shipment:update', { shipmentNumber: sh.shipment_number }));
@@ -68,18 +91,20 @@ async function respond({ assignmentId, agent, accept, reason }) {
   });
 }
 
-async function unassign({ shipmentNumber, actor, note }) {
+async function unassign({ shipmentNumber, actor, note, requeue = true }) {
   return db.tx(async (t) => {
     const sh = await shipments.lockByNumber(t, shipmentNumber);
     const a = await t.one("SELECT * FROM driver_assignments WHERE shipment_id = ? AND status IN ('OFFERED','ACCEPTED') FOR UPDATE", [sh.id]);
     if (!a) throw conflict('No active assignment to cancel');
     if (S.rank(sh.status) >= S.rank('PICKED_UP') || S.WITH_AGENT.includes(sh.status)) throw conflict('The agent already has the package; use the NDR / RTO workflow instead');
-    await t.query("UPDATE driver_assignments SET status = 'CANCELLED', completed_at = UTC_TIMESTAMP() WHERE id = ?", [a.id]);
+    await t.query("UPDATE driver_assignments SET status = 'CANCELLED', cancel_reason = ?, completed_at = UTC_TIMESTAMP() WHERE id = ?", [`WITHDRAWN: ${note || 'by operations'}`.slice(0, 255), a.id]);
     if (sh.status === 'DRIVER_ASSIGNED') {
       await shipments.transition(t, sh, 'READY_FOR_DISPATCH', { actor, source: 'ADMIN', note: note || 'Agent unassigned', customerVisible: false, skipNotify: true });
     } else {
-      await shipments.addEvent(t, sh, { to: sh.status, type: 'ASSIGNMENT', source: 'ADMIN', actorId: actor.id, customerVisible: false, description: 'Assignment offer withdrawn' });
+      await t.query('UPDATE shipments SET current_agent_user_id = NULL WHERE id = ?', [sh.id]);
+      await shipments.addEvent(t, sh, { to: sh.status, type: 'ASSIGNMENT', source: 'ADMIN', actorId: actor.id, customerVisible: false, description: 'Assignment withdrawn by operations' });
     }
+    if (requeue) await require('./dispatch').enqueue(t, sh.id, 'MANUAL_RETRY', { exclude: [a.agent_user_id] });
     await notify(t, { audience: 'AGENT', userId: a.agent_user_id, type: 'ASSIGNMENT_CANCELLED', title: `Assignment withdrawn · ${sh.shipment_number}`, body: 'Operations has withdrawn this assignment.', link: '/agent/' });
     await audit(t, { actor, action: 'ASSIGNMENT_CANCELLED', entityType: 'SHIPMENT', entityRef: sh.shipment_number });
     t.after(() => rt.toUser(a.agent_user_id, 'assignment:update', { shipmentNumber: sh.shipment_number }));
@@ -166,7 +191,9 @@ async function ndrAction({ shipmentNumber, actor, action, note, scheduledDate })
     } else if (action === 'REASSIGN') {
       let s2 = fresh;
       if (s2.status === 'DELIVERY_ATTEMPTED') s2 = await shipments.transition(t, s2, 'FAILED_DELIVERY', { actor, source: 'ADMIN', note: note || 'Reassigning to another agent', skipNotify: true });
+      const prevAgent = fresh.current_agent_user_id;
       out = await shipments.transition(t, await t.one('SELECT * FROM shipments WHERE id = ?', [sh.id]), 'READY_FOR_DISPATCH', { actor, source: 'ADMIN', note: 'Returned to hub for reassignment' });
+      await require('./dispatch').enqueue(t, sh.id, 'FAILED_DELIVERY', { exclude: prevAgent ? [prevAgent] : [] });
     } else if (action === 'RTO') {
       out = await shipments.transition(t, fresh, 'RETURNING_TO_ORIGIN', { actor, source: 'ADMIN', note: note || 'Return to origin after failed delivery' });
     } else if (action === 'MARK_FAILED') {

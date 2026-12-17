@@ -51,14 +51,14 @@ async function createOrder(input) {
       const r = await t.query(
         `INSERT INTO orders (order_number, customer_user_id, source, external_source, external_reference, customer_name, customer_phone, customer_email,
            address_line, landmark, city, state, pincode, delivery_instructions, delivery_lat, delivery_lng, location_source, location_accuracy_m,
-           location_confirmed_at, status, payment_method, payment_status, subtotal_paise, shipping_paise, total_paise, idempotency_key)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'PLACED', ?,?,?,?,?,?)`,
+           location_confirmed_at, status, payment_method, payment_status, subtotal_paise, shipping_paise, total_paise, idempotency_key, is_demo)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'PLACED', ?,?,?,?,?,?,?)`,
         [orderNumber, input.customerUserId || null, input.source, input.externalSource || null, input.externalReference || null,
           input.contact.name, input.contact.phone, input.contact.email, a.line, a.landmark || null, a.city, a.state, a.pincode,
           a.instructions || null, hasCoords ? a.lat : null, hasCoords ? a.lng : null, hasCoords ? (a.locationSource || 'MAP_PIN') : 'MANUAL',
           hasCoords && a.accuracy ? Math.round(a.accuracy) : null, hasCoords && a.confirmed ? toMysql(new Date()) : null,
           input.paymentMethod, input.paymentMethod === 'COD' ? 'COD_PENDING' : 'DEMO_PAID', subtotal, shipping, subtotal + shipping,
-          input.idempotencyKey || null],
+          input.idempotencyKey || null, input.isDemo ? 1 : 0],
       );
       const order = await t.one('SELECT * FROM orders WHERE id = ?', [r.insertId]);
       const allocations = [];
@@ -76,8 +76,10 @@ async function createOrder(input) {
         await t.query('UPDATE shipments SET cod_amount_paise = cod_amount_paise + ? WHERE id = ?', [shipping, sh.id]);
         sh = await t.one('SELECT * FROM shipments WHERE id = ?', [sh.id]);
       }
-      // Stock reserved → confirm order immediately
+      if (input.priority && input.priority !== 'NORMAL') await t.query('UPDATE shipments SET priority = ? WHERE id = ?', [input.priority, sh.id]);
+      // Stock reserved → confirm order immediately, then hand the shipment to the automated dispatch queue
       const confirmed = await shipments.transition(t, sh, 'ORDER_CONFIRMED', { source: 'SYSTEM', skipNotify: true });
+      await require('./dispatch').enqueue(t, sh.id, 'NEW');
 
       const token = randomToken(32);
       await t.query('INSERT INTO tracking_tokens (order_id, token_hash, expires_at) VALUES (?,?, UTC_TIMESTAMP() + INTERVAL ? DAY)',
@@ -147,6 +149,8 @@ async function splitShipment({ shipmentNumber, allocations, actor }) {
       const rest = await t.one(`SELECT COALESCE(SUM(pi.quantity * oi.unit_price_paise),0) AS v FROM package_items pi JOIN order_items oi ON oi.id = pi.order_item_id WHERE pi.package_id = ?`, [pkg.id]);
       await t.query('UPDATE shipments SET cod_amount_paise = ? WHERE id = ?', [rest.v + order.shipping_paise, src.id]);
     }
+    await t.query('UPDATE shipments SET priority = ? WHERE id = ?', [src.priority, created.id]);
+    if (require('./dispatch').PRE_PICKUP.includes(src.status)) await require('./dispatch').enqueue(t, created.id, 'NEW');
     await shipments.addEvent(t, src, { to: src.status, type: 'NOTE', source: 'ADMIN', actorId: actor.id,
       description: `Order split into separate packages. Some items now travel in shipment ${created.shipment_number}.` });
     await audit(t, { actor, action: 'SHIPMENT_SPLIT', entityType: 'SHIPMENT', entityRef: src.shipment_number, details: { newShipment: created.shipment_number, allocations } });
