@@ -38,7 +38,7 @@ test('01 health endpoint reports DB and migrations', async () => {
   const r = await new Client(base).get('/health');
   assert.equal(r.status, 200);
   assert.equal(r.body.db, 'up');
-  assert.equal(r.body.migrations.n, 2);
+  assert.equal(r.body.migrations.n, 3);
 });
 
 test('02 seed is idempotent (10 products, no duplicates on re-run)', async () => {
@@ -499,7 +499,7 @@ test('27 overselling prevented under concurrent checkouts', async () => {
   assert.deepEqual(codes, [201, 409, 409], JSON.stringify(results.map((r) => r.body)));
   const after = await db.one('SELECT on_hand - reserved AS a FROM inventory_balances WHERE product_id = ?', [pid]);
   assert.equal(after.a, 0);
-  const moves = await db.query("SELECT movement_type FROM inventory_movements WHERE product_id = ? AND movement_type = 'ADJUST'", [pid]);
+  const moves = await db.query("SELECT movement_type FROM inventory_movements WHERE product_id = ? AND movement_type = 'ADJUST' AND COALESCE(reference_type, '') <> 'DEMO'", [pid]);
   assert.equal(moves.length, 1, 'adjustment history recorded');
 });
 

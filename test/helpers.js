@@ -4,6 +4,9 @@ process.env.NODE_ENV = 'test';
 process.env.DB_NAME = process.env.TEST_DB_NAME || 'shiptrack_test';
 process.env.PORT = '0';
 process.env.DISABLE_MONITOR = 'true';
+// Background workers are driven explicitly from tests (dispatch.tick(), forecasting.run()) for determinism
+process.env.DISABLE_DISPATCH_WORKER = 'true';
+process.env.DISABLE_FORECAST_SCHEDULER = 'true';
 process.env.DEMO_ADMIN_PASSWORD = 'Admin@Test2026';
 process.env.DEMO_SUPPORT_PASSWORD = 'Support@Test2026';
 process.env.DEMO_AGENT_PASSWORD = 'Agent@Test2026';

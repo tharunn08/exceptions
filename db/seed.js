@@ -154,6 +154,7 @@ async function seed({ log = console.log } = {}) {
     fs.appendFileSync(file, `# generated ${new Date().toISOString()}\n${lines}\n`, { mode: 0o600 });
     log(`✓ seed: generated credentials for ${Object.keys(generated).length} new account(s) → storage/demo-credentials.txt (not committed)`);
   }
+  await require('./seed-supply-chain').seedSupplyChain(db, { log });
   log('✓ seed complete (idempotent)');
 }
 
