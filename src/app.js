@@ -76,7 +76,10 @@ function createApp() {
   app.use('/vendor/leaflet', express.static(path.join(__dirname, '..', 'node_modules', 'leaflet', 'dist'), { maxAge: '7d' }));
   app.use('/vendor/chart.js', express.static(path.join(__dirname, '..', 'node_modules', 'chart.js', 'dist'), { maxAge: '7d' }));
   app.use('/vendor/socket.io', express.static(path.join(__dirname, '..', 'node_modules', 'socket.io', 'client-dist'), { maxAge: '7d' }));
-  app.use(express.static(pub, { extensions: ['html'], maxAge: config.isProd ? '1h' : 0, setHeaders(res, p) { if (p.endsWith('.html')) res.set('Cache-Control', 'no-cache'); } }));
+  app.use(express.static(pub, { extensions: ['html'], maxAge: config.isProd ? '1h' : 0, setHeaders(res, p) {
+    // HTML, JS and CSS always revalidate (cheap 304 via ETag) so a deploy is visible on the next page load
+    if (/\.(html|js|css)$/.test(p)) res.set('Cache-Control', 'no-cache');
+  } }));
   app.use((req, res) => {
     const f = path.join(pub, '404.html');
     if (fs.existsSync(f)) return res.status(404).sendFile(f);
