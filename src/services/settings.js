@@ -30,7 +30,7 @@ const DEFAULTS = {
   },
 };
 
-let cache = null; let cachedAt = 0;
+let cache = null; let cachedAt = 0; let refreshing = null;
 
 function merge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -39,13 +39,25 @@ function merge(base, over) {
   return out;
 }
 
-async function all(force) {
-  if (cache && !force && Date.now() - cachedAt < 5000) return cache;
+async function load() {
   const rows = await db.query("SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('dispatch','inventory')");
   const out = JSON.parse(JSON.stringify(DEFAULTS));
   for (const r of rows) { try { out[r.setting_key] = merge(DEFAULTS[r.setting_key], JSON.parse(r.setting_value)); } catch (_) { /* keep defaults */ } }
   cache = out; cachedAt = Date.now();
   return out;
+}
+
+/**
+ * Settings are read on hot paths, often while the caller holds a pooled connection inside a transaction.
+ * Never block those callers on a second connection: serve the cached copy and refresh it in the background.
+ * (Blocking here exhausted the pool under concurrent checkouts until InnoDB's 50 s lock-wait timeout.)
+ */
+async function all(force) {
+  if (force || !cache) return refreshing || (refreshing = load().finally(() => { refreshing = null; }));
+  if (Date.now() - cachedAt > 5000 && !refreshing) {
+    refreshing = load().catch((e) => console.error('[settings]', e.message)).finally(() => { refreshing = null; });
+  }
+  return cache;
 }
 
 async function get(key) { return (await all())[key]; }
@@ -54,7 +66,7 @@ async function update(key, patch) {
   const current = await get(key);
   const next = merge(current, patch);
   await db.query('INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [key, JSON.stringify(next)]);
-  cache = null;
+  await load();
   return next;
 }
 

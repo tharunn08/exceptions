@@ -27,6 +27,7 @@ async function start() {
   if (process.env.SKIP_MIGRATIONS !== 'true') await require('./db/migrate').migrate({ log: (m) => console.log(`[migrate] ${m}`) });
   if (process.env.SKIP_SEED !== 'true') await require('./db/seed').seed({ log: (m) => console.log(`[seed] ${m}`) });
 
+  await require('./src/services/settings').all(true); // warm cache: hot paths never wait on it
   const app = createApp();
   const server = http.createServer(app);
   const io = new Server(server, { serveClient: false, cors: { origin: false }, maxHttpBufferSize: 1e5 });
