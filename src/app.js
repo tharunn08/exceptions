@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const express = require('express');
 const helmet = require('helmet');
+const compression = require('compression');
 const cookieParser = require('cookie-parser');
 const { rateLimit } = require('express-rate-limit');
 const config = require('./config');
@@ -14,6 +15,8 @@ function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
+  // gzip text responses (HTML/CSS/JS/JSON): the admin bundle and API payloads shrink ~70%
+  app.use(compression({ threshold: 1024 }));
 
   app.use(helmet({
     contentSecurityPolicy: {
@@ -62,6 +65,7 @@ function createApp() {
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/track', require('./routes/track').router);
   app.use('/api/agent', require('./routes/agent'));
+  app.use('/api/admin/intel', require('./routes/intel'));
   app.use('/api/admin', require('./routes/admin'));
   app.use('/api', require('./routes/files'));
   app.use('/api', require('./routes/store'));
@@ -70,6 +74,7 @@ function createApp() {
   // Static front-end
   const pub = path.join(__dirname, '..', 'public');
   app.use('/vendor/leaflet', express.static(path.join(__dirname, '..', 'node_modules', 'leaflet', 'dist'), { maxAge: '7d' }));
+  app.use('/vendor/chart.js', express.static(path.join(__dirname, '..', 'node_modules', 'chart.js', 'dist'), { maxAge: '7d' }));
   app.use('/vendor/socket.io', express.static(path.join(__dirname, '..', 'node_modules', 'socket.io', 'client-dist'), { maxAge: '7d' }));
   app.use(express.static(pub, { extensions: ['html'], maxAge: config.isProd ? '1h' : 0, setHeaders(res, p) { if (p.endsWith('.html')) res.set('Cache-Control', 'no-cache'); } }));
   app.use((req, res) => {
