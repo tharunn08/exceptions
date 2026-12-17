@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*
+!.env.example
+storage/
+ui-shots/
+*.log
+*.sql.gz
+dump*.sql
+.DS_Store
+coverage/

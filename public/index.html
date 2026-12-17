@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShipTrack Store — shop with live delivery tracking</title>
+<meta name="description" content="Demo storefront with real-time shipment tracking, split shipments and self-service delivery changes.">
+<link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div id="site-header"></div>
+<section class="hero">
+  <div class="container">
+    <div>
+      <div class="eyebrow" style="color:#9db6ff">Everyday tech & essentials</div>
+      <h1>Shop smart. Know exactly where your order is.</h1>
+      <p>Every order gets a live tracking page with real status updates, honest delivery estimates and self-service options if your plans change.</p>
+      <div class="row" style="margin-top:18px"><a class="btn btn-lg" href="#catalogue">Shop products</a><a class="btn btn-lg btn-secondary" href="/track.html">Track an order</a></div>
+    </div>
+    <div class="hero-points">
+      <div class="hero-point"><b>📍 Live GPS tracking</b>See your delivery agent on the map once your package is on the way.</div>
+      <div class="hero-point"><b>⏱ Honest ETAs</b>Every estimate shows how it was calculated and when.</div>
+      <div class="hero-point"><b>🔁 Change of plans?</b>Reschedule, update address or cancel before dispatch.</div>
+      <div class="hero-point"><b>🔒 Secure handover</b>A 4-digit delivery code protects every delivery.</div>
+    </div>
+  </div>
+</section>
+<main class="container section" id="catalogue">
+  <div class="row between" style="margin-bottom:16px">
+    <div><h2 style="margin:0">Products</h2><div class="muted small" id="result-count">Loading…</div></div>
+    <div class="row">
+      <label class="sr-only" for="sort">Sort</label>
+      <select id="sort" style="width:auto"><option value="">Featured</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="rating">Top rated</option><option value="name">Name</option></select>
+      <label class="sr-only" for="price">Price</label>
+      <select id="price" style="width:auto"><option value="">Any price</option><option value="0-500">Under ₹500</option><option value="500-1000">₹500 – ₹1,000</option><option value="1000-99999">Above ₹1,000</option></select>
+      <label class="check" style="margin:0"><input type="checkbox" id="instock"> In stock only</label>
+    </div>
+  </div>
+  <div class="chips" id="cats" style="margin-bottom:20px"></div>
+  <div class="product-grid" id="grid"></div>
+</main>
+<div id="site-footer"></div>
+<script src="/js/common.js"></script>
+<script src="/js/store/home-card.js"></script>
+<script src="/js/store/home.js"></script>
+</body>
+</html>

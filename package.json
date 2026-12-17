@@ -1,0 +1,44 @@
+{
+  "name": "shiptrack-order-tracking-platform",
+  "version": "1.0.0",
+  "description": "Order management, delivery operations and real-time shipment tracking platform (Node.js, Express, MySQL, Socket.IO, Leaflet)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "migrate": "node db/migrate.js",
+    "seed": "node db/seed.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "test:ui": "python3 test/ui/ui_check.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tharunn08/exceptions.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/tharunn08/exceptions/issues"
+  },
+  "homepage": "https://github.com/tharunn08/exceptions#readme",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "leaflet": "^1.9.4",
+    "multer": "^2.5.0",
+    "mysql2": "^3.27.0",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
