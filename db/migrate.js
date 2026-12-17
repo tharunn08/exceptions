@@ -14,6 +14,7 @@ async function migrate({ log = console.log } = {}) {
   const conn = await mysql.createConnection({
     host: config.db.host, port: config.db.port, user: config.db.user,
     password: config.db.password, database: config.db.database, multipleStatements: true,
+    ...config.dbConnectionOptions(),
   });
   try {
     await conn.query("SET time_zone = '+00:00'");

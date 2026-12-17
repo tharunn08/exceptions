@@ -1,0 +1,51 @@
+# Render Blueprint — Dashboard → New → Blueprint → pick this repo.
+# MySQL is NOT provided by Render: point DB_* at an external MySQL 8 (Aiven, TiDB Cloud, Hostinger remote MySQL…).
+services:
+  - type: web
+    name: shiptrack
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: APP_ENCRYPTION_KEY
+        generateValue: true
+      - key: MOCK_COURIER_WEBHOOK_SECRET
+        generateValue: true
+      - key: DEMO_INTEGRATION_API_KEY
+        generateValue: true
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SSL_CA
+        sync: false
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_SUPPORT_PASSWORD
+        sync: false
+      - key: DEMO_AGENT_PASSWORD
+        sync: false
+      - key: DEMO_CUSTOMER_PASSWORD
+        sync: false
+      - key: GEOCODING_CONTACT_EMAIL
+        sync: false

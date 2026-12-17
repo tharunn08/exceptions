@@ -15,6 +15,7 @@ const pool = mysql.createPool({
   decimalNumbers: true,
   charset: 'utf8mb4',
   supportBigNumbers: true,
+  ...config.dbConnectionOptions(),
 });
 
 // Every connection works in UTC so DATETIME values round-trip consistently.

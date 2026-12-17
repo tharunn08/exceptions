@@ -20,7 +20,7 @@ const warn = (m) => console.log(`  ! ${m}`);
   if (config.isProd) warn('NODE_ENV=production — for localhost use development (secure cookies need HTTPS)');
   try {
     const mysql = require('mysql2/promise');
-    const c = await mysql.createConnection({ host: config.db.host, port: config.db.port, user: config.db.user, password: config.db.password, database: config.db.database });
+    const c = await mysql.createConnection({ host: config.db.host, port: config.db.port, user: config.db.user, password: config.db.password, database: config.db.database, ...config.dbConnectionOptions() });
     const [[v]] = await c.query('SELECT VERSION() AS v');
     ok(`MySQL reachable (${v.v}) — database "${config.db.database}"`);
     const [t] = await c.query("SHOW TABLES LIKE 'schema_migrations'");

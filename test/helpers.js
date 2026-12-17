@@ -16,7 +16,7 @@ const mysql = require('mysql2/promise');
 const config = require('../src/config');
 
 async function resetDb() {
-  const c = await mysql.createConnection({ host: config.db.host, port: config.db.port, user: config.db.user, password: config.db.password });
+  const c = await mysql.createConnection({ host: config.db.host, port: config.db.port, user: config.db.user, password: config.db.password, ...config.dbConnectionOptions() });
   await c.query(`DROP DATABASE IF EXISTS \`${config.db.database}\``);
   await c.query(`CREATE DATABASE \`${config.db.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
   await c.end();

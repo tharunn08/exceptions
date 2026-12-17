@@ -591,7 +591,7 @@ test('33 login lockout after repeated failures', async () => {
 
 test('34 data persists in MySQL across a fresh connection', async () => {
   const mysql = require('mysql2/promise'); const config = require('../src/config');
-  const c = await mysql.createConnection({ host: config.db.host, user: config.db.user, password: config.db.password, database: config.db.database });
+  const c = await mysql.createConnection({ host: config.db.host, user: config.db.user, password: config.db.password, database: config.db.database, ...config.dbConnectionOptions() });
   const [rows] = await c.query('SELECT order_number, status FROM orders WHERE order_number = ?', [S.order1]);
   await c.end();
   assert.equal(rows[0].status, 'DELIVERED');

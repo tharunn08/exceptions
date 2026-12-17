@@ -37,6 +37,10 @@ const config = {
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'shiptrack',
     connectionLimit: int('DB_POOL_SIZE', 10),
+    ssl: bool('DB_SSL', false),
+    sslCa: (process.env.DB_SSL_CA || '').replace(/\\n/g, '\n'),
+    sslRejectUnauthorized: bool('DB_SSL_REJECT_UNAUTHORIZED', true),
+    allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL,
   },
   session: {
     ttlHours: int('SESSION_TTL_HOURS', 24 * 7),
@@ -80,6 +84,26 @@ const config = {
     mockCourierSecret: process.env.MOCK_COURIER_WEBHOOK_SECRET || '',
     webhookToleranceSeconds: int('WEBHOOK_TOLERANCE_SECONDS', 300),
   },
+};
+
+/**
+ * Extra mysql2 options shared by the pool, migrations, tests and doctor.
+ *  - DB_SSL=true → TLS (required by most cloud MySQL providers: Aiven, TiDB Cloud, PlanetScale…)
+ *  - MySQL 8 default auth (caching_sha2_password) needs the server RSA key on non-TLS connections.
+ *    Fetching it is safe on loopback, so it is allowed automatically for localhost; elsewhere only
+ *    when DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true (prefer DB_SSL=true instead).
+ */
+config.dbConnectionOptions = function dbConnectionOptions() {
+  const d = config.db;
+  const out = {};
+  if (d.ssl) {
+    out.ssl = { rejectUnauthorized: d.sslRejectUnauthorized, minVersion: 'TLSv1.2' };
+    if (d.sslCa) out.ssl.ca = d.sslCa;
+  }
+  const local = ['localhost', '127.0.0.1', '::1'].includes(String(d.host).toLowerCase());
+  const flag = d.allowPublicKeyRetrieval;
+  if (flag === 'true' || (flag === undefined && local && !d.ssl)) out.allowPublicKeyRetrieval = true;
+  return out;
 };
 
 module.exports = config;
